@@ -1,0 +1,25 @@
+# The routing table: which AI answers for which name.
+#
+# Apps never ask for a real model. They ask for a NAME ("fast" or "smart"), and Sentinel
+# picks the real model from this file. To change models, edit this file; no app changes.
+
+providers:
+  groq:
+    base_url: https://api.groq.com/openai/v1
+    # Names of the environment variables that may hold the key. The first one found is used.
+    # Only the NAME is written here, never the key itself.
+    key_env: [GROQ_API_KEY]
+  gemini:
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    key_env: [GEMINI_API_KEY, LLM_API_KEY]
+
+# For each name: the models to try, in order. The second is used only if the first fails.
+# Groq counts its limits per model, so a second Groq model is a useful extra backup.
+models:
+  fast:       # short, simple, high-volume work
+    - {provider: groq,   model: openai/gpt-oss-20b}
+    - {provider: gemini, model: gemini-3.5-flash-lite}
+    - {provider: groq,   model: openai/gpt-oss-120b}
+  smart:      # harder questions, where quality matters more
+    - {provider: groq,   model: openai/gpt-oss-120b}
+    - {provider: gemini, model: gemini-3.8-flash}

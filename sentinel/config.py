@@ -1,0 +1,68 @@
+"""Reads the routing table (config/models.yaml) and the API keys.
+
+WHY A SEPARATE FILE: settings change more often than code. Everything that can change
+(models, order, time limits) is read here once, when Sentinel starts.
+"""
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "models.yaml"
+
+
+@dataclass(frozen=True)  # frozen = cannot be changed by accident after it is created
+class Target:
+    """One real model at one provider, ready to be called."""
+
+    provider: str
+    model: str
+    base_url: str
+    # repr=False keeps the key out of printed objects, so it can't end up in a log.
+    api_key: str = field(repr=False)
+
+    @property
+    def name(self) -> str:
+        return f"{self.provider}/{self.model}"
+
+
+@dataclass(frozen=True)
+class Settings:
+    routes: dict[str, list[Target]]  # "fast" -> [first choice, backup, ...]
+    timeout_seconds: float = 20.0    # stop waiting for a silent provider after this
+    cooldown_seconds: float = 60.0   # how long to skip a provider that just failed
+
+
+def load_settings(path: Path = DEFAULT_CONFIG, env=os.environ) -> Settings:
+    """Combine the routing table with the keys found in the environment."""
+    raw = yaml.safe_load(path.read_text())
+
+    # Step 1: find the key of each provider.
+    keys = {}
+    for provider, details in raw["providers"].items():
+        found = [env[name].strip() for name in details["key_env"] if env.get(name, "").strip()]
+        if found:
+            keys[provider] = found[0]
+
+    # Step 2: build the list of models for each name, skipping providers without a key.
+    # With only one key, Sentinel still works; it just has fewer backups.
+    routes = {}
+    for alias, choices in raw["models"].items():
+        routes[alias] = [
+            Target(
+                provider=choice["provider"],
+                model=choice["model"],
+                base_url=raw["providers"][choice["provider"]]["base_url"].rstrip("/"),
+                api_key=keys[choice["provider"]],
+            )
+            for choice in choices
+            if choice["provider"] in keys
+        ]
+
+    return Settings(
+        routes=routes,
+        timeout_seconds=float(env.get("SENTINEL_TIMEOUT_SECONDS", 20)),
+        cooldown_seconds=float(env.get("SENTINEL_COOLDOWN_SECONDS", 60)),
+    )

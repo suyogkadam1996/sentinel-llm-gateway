@@ -1,0 +1,8 @@
+# Exact versions on purpose: a new release is only used after we choose it.
+# See docs/decisions/0001-own-routing-core.md.
+fastapi==0.168.4
+uvicorn==0.58.0
+httpx==0.29.0
+PyYAML==6.0.5
+openai==3.76.1
+pytest==9.2.0
