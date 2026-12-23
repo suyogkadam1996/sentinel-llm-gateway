@@ -13,10 +13,16 @@ and PostgreSQL. Add at least one of these as a Codespaces secret:
 ## Commands
 
 ```bash
-python -m pytest                                          # tests (no API key needed)
+python scripts/setup_database.py                          # create the tables (once)
+python scripts/apps.py create my-app --budget 0.50        # new app; shows its key once
+export SENTINEL_API_KEY=...                               # the key from the line above
 python -m uvicorn sentinel.main:create_app --factory      # start Sentinel on port 8000
 python scripts/ask.py "What is an API?"                   # ask, from a second terminal
+python scripts/usage.py                                   # calls and cost per app, today
+python -m pytest                                          # tests (need PostgreSQL, no AI keys)
 ```
+
+Other app commands: `apps.py budget my-app 1.00`, `apps.py disable my-app`, `apps.py enable my-app`.
 
 Simulate a provider problem by starting Sentinel with a wrong key:
 
@@ -33,7 +39,19 @@ GROQ_API_KEY=wrong python -m uvicorn sentinel.main:create_app --factory
 | `GET /health` | Show whether Sentinel runs and which models have a key |
 
 Every answer carries `x-sentinel-answered-by`, `x-sentinel-attempts`, `x-sentinel-latency-ms`
-and `x-sentinel-request-id` headers.
+and `x-sentinel-request-id` headers, plus `x-sentinel-cost-usd` when the cost is known.
+
+All addresses except `/health` need an app key: `Authorization: Bearer sk-sentinel-...`
+
+## Error codes
+
+| Status | Code | Meaning |
+|---|---|---|
+| 401 | `invalid_api_key` | App key missing, wrong or disabled |
+| 404 | `unknown_model` | Use a name from `config/models.yaml` |
+| 429 | `budget_exceeded` | Daily budget used up; `retry-after` says how long to wait |
+| 503 | `all_providers_failed` | Every model failed; `retry-after` says when to try again |
+| 503 | `database_unavailable` | Keys can't be checked right now |
 
 ## Optional settings
 

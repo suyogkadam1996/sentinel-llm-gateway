@@ -23,3 +23,17 @@ models:
   smart:      # harder questions, where quality matters more
     - {provider: groq,   model: openai/gpt-oss-120b}
     - {provider: gemini, model: gemini-3.8-flash}
+
+# Paid-plan prices in US dollars per 1 million tokens, checked on 2026-12-23.
+# The free plans cost nothing; Sentinel records what each call WOULD cost on the paid plan.
+# When a price changes, add a new line with its start date and keep the old one.
+prices:
+  groq/openai/gpt-oss-20b:
+    - {from: 2026-12-01, input: 0.17, output: 0.36}
+  groq/openai/gpt-oss-120b:
+    - {from: 2026-12-01, input: 0.33, output: 0.71}
+  gemini/gemini-3.5-flash-lite:
+    - {from: 2026-12-01, input: 0.30, output: 2.50}
+  gemini/gemini-3.8-flash:
+    - {from: 2026-12-01, input: 0.75, output: 3.75}
+    - {from: 2027-01-01, input: 1.50, output: 7.50}

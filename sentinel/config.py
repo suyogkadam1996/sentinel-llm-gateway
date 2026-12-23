@@ -6,9 +6,12 @@ WHY A SEPARATE FILE: settings change more often than code. Everything that can c
 
 import os
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 
 import yaml
+
+from .costs import Price
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "models.yaml"
 
@@ -33,6 +36,7 @@ class Settings:
     routes: dict[str, list[Target]]  # "fast" -> [first choice, backup, ...]
     timeout_seconds: float = 20.0    # stop waiting for a silent provider after this
     cooldown_seconds: float = 60.0   # how long to skip a provider that just failed
+    prices: dict[str, list[Price]] = field(default_factory=dict)  # model name -> its prices
 
 
 def load_settings(path: Path = DEFAULT_CONFIG, env=os.environ) -> Settings:
@@ -61,8 +65,18 @@ def load_settings(path: Path = DEFAULT_CONFIG, env=os.environ) -> Settings:
             if choice["provider"] in keys
         ]
 
+    # Step 3: read the price list. str() first, so 0.17 stays exactly 0.17 (see costs.py).
+    prices = {
+        model: [
+            Price(start=p["from"], input=Decimal(str(p["input"])), output=Decimal(str(p["output"])))
+            for p in entries
+        ]
+        for model, entries in raw.get("prices", {}).items()
+    }
+
     return Settings(
         routes=routes,
+        prices=prices,
         timeout_seconds=float(env.get("SENTINEL_TIMEOUT_SECONDS", 20)),
         cooldown_seconds=float(env.get("SENTINEL_COOLDOWN_SECONDS", 60)),
     )

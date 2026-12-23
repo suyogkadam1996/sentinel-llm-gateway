@@ -1,0 +1,52 @@
+"""Manage the apps that may use Sentinel.
+
+    python scripts/apps.py create support-bot --budget 0.50
+    python scripts/apps.py budget support-bot 1.00
+    python scripts/apps.py disable support-bot
+    python scripts/apps.py enable support-bot
+"""
+
+import argparse
+import sys
+from decimal import Decimal, InvalidOperation
+
+import psycopg
+from _common import run
+
+
+def dollars(text: str) -> Decimal:
+    try:
+        amount = Decimal(text)
+    except InvalidOperation:
+        raise argparse.ArgumentTypeError("must be a number, like 0.50")
+    if not amount.is_finite() or not 0 <= amount < 1_000_000:
+        raise argparse.ArgumentTypeError("must be between 0 and 1,000,000")
+    return amount
+
+
+parser = argparse.ArgumentParser(description="Manage the apps that may use Sentinel.")
+actions = parser.add_subparsers(dest="action", required=True)
+create = actions.add_parser("create", help="add an app and show its key once")
+create.add_argument("name")
+create.add_argument("--budget", type=dollars, default=Decimal("0.50"), help="dollars per day")
+budget = actions.add_parser("budget", help="change the daily budget")
+budget.add_argument("name")
+budget.add_argument("amount", type=dollars)
+for action, text in [("disable", "block an app"), ("enable", "let it in again")]:
+    actions.add_parser(action, help=text).add_argument("name")
+args = parser.parse_args()
+
+if args.action == "create":
+    try:
+        key = run(lambda store: store.create_app(args.name, args.budget))
+    except psycopg.errors.UniqueViolation:
+        sys.exit(f"An app called {args.name} already exists.")
+    print(f"App {args.name} created, with ${args.budget} a day.")
+    print("Copy this line now. The key is shown only once:\n")
+    print(f"export SENTINEL_API_KEY={key}\n")
+else:
+    if args.action == "budget":
+        found = run(lambda store: store.set_budget(args.name, args.amount))
+    else:
+        found = run(lambda store: store.set_active(args.name, args.action == "enable"))
+    print("Done." if found else f"There is no app called {args.name}.")

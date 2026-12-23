@@ -4,17 +4,26 @@ No real AI is called, so the tests are free, fast and give the same result every
 `FakeInternet` plays the part of Groq and Gemini: each test decides what they reply.
 """
 
+from datetime import date
+from decimal import Decimal
+
 import httpx
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from fakes import APP_KEY, FakeStore
 from sentinel.config import Settings, Target, load_settings
+from sentinel.costs import Price
 from sentinel.main import create_app
 from sentinel.router import AllProvidersFailed, Router
 
 GROQ = Target("groq", "small-model", "https://groq.test/v1", "groq-secret")
 GEMINI = Target("gemini", "flash-model", "https://gemini.test/v1", "gemini-secret")
-SETTINGS = Settings(routes={"fast": [GROQ, GEMINI], "smart": []})
+SETTINGS = Settings(
+    routes={"fast": [GROQ, GEMINI], "smart": []},
+    prices={"groq/small-model": [Price(date(2020, 1, 1), Decimal("1"), Decimal("2"))]},
+)
 QUESTION = {"model": "fast", "messages": [{"role": "user", "content": "Hi"}]}
 
 
@@ -48,12 +57,13 @@ class FakeInternet:
         return [r.url.host.split(".")[0] for r in self.requests]
 
 
-def ask(internet, question=QUESTION, times=1):
+def ask(internet, question=QUESTION, times=1, store=None, key=APP_KEY):
     """Start Sentinel on the fake internet, ask, and return the last response."""
-    app = create_app(SETTINGS, transport=httpx.MockTransport(internet))
+    app = create_app(SETTINGS, store or FakeStore(), httpx.MockTransport(internet))
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
     with TestClient(app) as client:
         for _ in range(times):
-            response = client.post("/v1/chat/completions", json=question)
+            response = client.post("/v1/chat/completions", json=question, headers=headers)
     return response
 
 
@@ -204,9 +214,86 @@ def test_keys_are_hidden_when_a_target_is_printed():
 
 
 def test_health_and_model_list():
-    with TestClient(create_app(SETTINGS)) as client:
+    with TestClient(create_app(SETTINGS, FakeStore())) as client:
         health = client.get("/health")
         assert health.json()["models"]["fast"] == ["groq/small-model", "gemini/flash-model"]
         assert health.json()["status"] == "missing_api_keys"  # "smart" has none here
         assert "secret" not in health.text
-        assert [m["id"] for m in client.get("/v1/models").json()["data"]] == ["fast"]
+        assert [m["id"] for m in client.get(
+            "/v1/models", headers={"Authorization": f"Bearer {APP_KEY}"}).json()["data"]] == ["fast"]
+        assert client.get("/v1/models").status_code == 401
+
+
+# ---------- App keys ----------
+
+@pytest.mark.parametrize("key", [None, "wrong", " "])
+def test_no_valid_key_no_answer(key):
+    internet, store = FakeInternet(groq=ok()), FakeStore()
+    response = ask(internet, store=store, key=key)
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "invalid_api_key"
+    assert internet.called == [] and store.calls == []
+
+
+def test_app_key_is_never_sent_to_a_provider():
+    internet = FakeInternet(groq=ok())
+    ask(internet)
+    assert APP_KEY not in str(internet.requests[0].headers)
+
+
+# ---------- Call log and costs ----------
+
+def test_answered_call_is_logged_with_tokens_and_cost():
+    store = FakeStore()
+    response = ask(FakeInternet(groq=ok()), store=store)
+    call = store.calls[0]
+    assert (call.status, call.outcome, call.answered_by) == (200, "ok", "groq/small-model")
+    assert (call.input_tokens, call.output_tokens) == (5, 2)
+    assert call.cost_usd == Decimal("0.000009")  # (5 x $1 + 2 x $2) / 1 million
+    assert response.headers["x-sentinel-cost-usd"] == "0.00000900"
+    assert response.headers["x-sentinel-request-id"] == call.request_id
+
+
+def test_model_without_a_price_has_unknown_cost_not_zero():
+    store = FakeStore()
+    response = ask(FakeInternet(groq=failure(503), gemini=ok()), store=store)
+    assert store.calls[0].cost_usd is None
+    assert "x-sentinel-cost-usd" not in response.headers
+
+
+def test_failed_and_refused_calls_are_logged_too():
+    store = FakeStore()
+    ask(FakeInternet(groq=failure(503), gemini=failure(500)), store=store)
+    ask(FakeInternet(), {**QUESTION, "model": "gpt-99"}, store=store)
+    ask(FakeInternet(groq=failure(400, "bad")), store=store)
+    assert [(c.status, c.outcome) for c in store.calls] == [
+        (503, "all_providers_failed"), (404, "unknown_model"), (400, "rejected_by_provider")]
+    assert store.calls[0].attempts == 2
+
+
+def test_answer_still_arrives_when_the_log_cannot_be_saved():
+    store = FakeStore(record_error=psycopg.OperationalError("disk full"))
+    assert ask(FakeInternet(groq=ok()), store=store).status_code == 200
+
+
+def test_nobody_gets_in_when_keys_cannot_be_checked():
+    internet = FakeInternet(groq=ok())
+    response = ask(internet, store=FakeStore(find_error=psycopg.OperationalError("secret host")))
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "database_unavailable"
+    assert "secret host" not in response.text
+    assert internet.called == []
+
+
+# ---------- Budget ----------
+
+def test_app_is_blocked_once_its_budget_is_spent():
+    # Each answer costs $0.000009, so the second one passes the limit and the third is blocked.
+    internet, store = FakeInternet(groq=ok()), FakeStore(budget="0.00001")
+    response = ask(internet, times=3, store=store)
+    assert response.status_code == 429
+    assert response.json()["error"]["code"] == "budget_exceeded"
+    assert "$0.00001 " in response.json()["error"]["message"]
+    assert 0 < int(response.headers["retry-after"]) <= 86401
+    assert internet.called == ["groq", "groq"]
+    assert store.calls[-1].outcome == "budget_exceeded"

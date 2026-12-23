@@ -18,9 +18,13 @@ parser.add_argument("question")
 parser.add_argument("--model", default="fast", help="fast or smart")
 args = parser.parse_args()
 
+app_key = os.environ.get("SENTINEL_API_KEY")
+if not app_key:
+    sys.exit("No app key. Create one:  python scripts/apps.py create my-app")
+
 client = openai.OpenAI(
     base_url=os.environ.get("SENTINEL_URL", "http://localhost:8000/v1"),
-    api_key="not-checked-yet",  # app keys are not checked in this version
+    api_key=app_key,            # says WHICH APP is asking; this is not a Groq or Gemini key
     max_retries=0,              # Sentinel already handles retries
     timeout=90,
 )
@@ -43,3 +47,5 @@ print(f"[attempts]     {raw.headers['x-sentinel-attempts']}")
 print(f"[time]         {raw.headers['x-sentinel-latency-ms']} ms")
 if answer.usage:
     print(f"[tokens]       {answer.usage.prompt_tokens} in, {answer.usage.completion_tokens} out")
+if "x-sentinel-cost-usd" in raw.headers:
+    print(f"[cost]         ${raw.headers['x-sentinel-cost-usd']} (paid-plan price)")

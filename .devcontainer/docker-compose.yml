@@ -1,6 +1,6 @@
 # Two containers that start together:
 #   app -> the code and the terminal
-#   db  -> PostgreSQL, for the call log and the answer cache (not used by the code yet)
+#   db  -> PostgreSQL, for app keys and the call log
 services:
   app:
     image: mcr.microsoft.com/devcontainers/python:1-3.12-bookworm
