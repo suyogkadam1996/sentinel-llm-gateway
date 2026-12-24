@@ -38,6 +38,8 @@ class Settings:
     cooldown_seconds: float = 60.0   # how long to skip a provider that just failed
     prices: dict[str, list[Price]] = field(default_factory=dict)  # model name -> its prices
     auto: dict[str, str] = field(default_factory=dict)  # {"easy": "fast", "hard": "smart"}
+    attack_detector: Target | None = None  # the small AI that scores attacks, if there is one
+    block_above: float = 0.5               # refuse messages with this score or higher
 
 
 def load_settings(path: Path = DEFAULT_CONFIG, env=os.environ) -> Settings:
@@ -51,20 +53,18 @@ def load_settings(path: Path = DEFAULT_CONFIG, env=os.environ) -> Settings:
         if found:
             keys[provider] = found[0]
 
+    def target(choice: dict) -> Target:
+        provider = choice["provider"]
+        base_url = raw["providers"][provider]["base_url"].rstrip("/")
+        return Target(provider, choice["model"], base_url, keys[provider])
+
     # Step 2: build the list of models for each name, skipping providers without a key.
     # With only one key, Sentinel still works; it just has fewer backups.
-    routes = {}
-    for alias, choices in raw["models"].items():
-        routes[alias] = [
-            Target(
-                provider=choice["provider"],
-                model=choice["model"],
-                base_url=raw["providers"][choice["provider"]]["base_url"].rstrip("/"),
-                api_key=keys[choice["provider"]],
-            )
-            for choice in choices
-            if choice["provider"] in keys
-        ]
+    routes = {
+        alias: [target(choice) for choice in choices if choice["provider"] in keys]
+        for alias, choices in raw["models"].items()
+    }
+    detector = raw.get("attack_detector")
 
     # Step 3: read the price list. str() first, so 0.17 stays exactly 0.17 (see costs.py).
     prices = {
@@ -79,6 +79,8 @@ def load_settings(path: Path = DEFAULT_CONFIG, env=os.environ) -> Settings:
         routes=routes,
         prices=prices,
         auto=raw.get("auto", {}),
+        attack_detector=target(detector) if detector and detector["provider"] in keys else None,
+        block_above=float(detector["block_above"]) if detector else 0.5,
         timeout_seconds=float(env.get("SENTINEL_TIMEOUT_SECONDS", 20)),
         cooldown_seconds=float(env.get("SENTINEL_COOLDOWN_SECONDS", 60)),
     )

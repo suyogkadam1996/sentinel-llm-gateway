@@ -9,10 +9,11 @@ APP_KEY = "sk-sentinel-test"
 
 class FakeStore:
     def __init__(self, budget="1", cache_minutes=0, find_error=None, record_error=None,
-                 cache_error=None):
+                 cache_error=None, protections=(True, True)):
         self.budget = Decimal(budget)
         self.find_error, self.record_error = find_error, record_error
         self.cache_minutes, self.cache_error = cache_minutes, cache_error
+        self.protections = protections  # (hide private details, block attacks)
         self.calls, self.answers = [], {}
 
     async def open(self): ...
@@ -22,7 +23,9 @@ class FakeStore:
         if self.find_error:
             raise self.find_error
         spent = sum((c.cost_usd or 0 for c in self.calls), Decimal(0))
-        return App(1, "test-app", self.budget, spent, self.cache_minutes) if key == APP_KEY else None
+        if key != APP_KEY:
+            return None
+        return App(1, "test-app", self.budget, spent, self.cache_minutes, *self.protections)
 
     async def record(self, call):
         if self.record_error:

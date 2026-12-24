@@ -37,3 +37,7 @@ auto, fast = sum(r["auto_calls"] for r in rows), sum(r["auto_fast"] for r in row
 if auto:
     print(f"Auto sent {fast} of {auto} questions to the cheap model and saved about "
           f"${sum(r['route_saved_usd'] for r in rows):.6f} (estimate).")
+
+hidden, attacks = sum(r["hidden"] for r in rows), sum(r["attacks"] for r in rows)
+if hidden or attacks:
+    print(f"Protection hid {hidden} private detail(s) and refused {attacks} attack(s).")

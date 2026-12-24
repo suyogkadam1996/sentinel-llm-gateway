@@ -51,6 +51,8 @@ print(f"[answered by]  {raw.headers['x-sentinel-answered-by']}{' (saved answer)'
 if "x-sentinel-route" in raw.headers:
     print(f"[auto chose]   {raw.headers['x-sentinel-route']} ({raw.headers['x-sentinel-route-reason']})")
 print(f"[cache]        {raw.headers['x-sentinel-cache']}")
+if raw.headers["x-sentinel-hidden"] != "0":
+    print(f"[hidden]       {raw.headers['x-sentinel-hidden']} private detail(s) the AI did not see")
 print(f"[attempts]     {raw.headers['x-sentinel-attempts']}")
 print(f"[time]         {raw.headers['x-sentinel-latency-ms']} ms")
 if answer.usage and not from_cache:

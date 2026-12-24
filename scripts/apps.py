@@ -3,6 +3,8 @@
     python scripts/apps.py create support-bot --budget 0.50
     python scripts/apps.py budget support-bot 1.00
     python scripts/apps.py cache support-bot 60      save answers for 60 minutes (0 = off)
+    python scripts/apps.py protect support-bot privacy off    stop hiding private details
+    python scripts/apps.py protect support-bot attacks off    stop blocking attacks
     python scripts/apps.py disable support-bot
     python scripts/apps.py enable support-bot
 """
@@ -42,6 +44,10 @@ budget.add_argument("amount", type=dollars)
 cache = actions.add_parser("cache", help="how long answers may be saved and reused")
 cache.add_argument("name")
 cache.add_argument("minutes", type=minutes)
+protect = actions.add_parser("protect", help="switch a protection on or off")
+protect.add_argument("name")
+protect.add_argument("which", choices=["privacy", "attacks"])
+protect.add_argument("state", choices=["on", "off"])
 for action, text in [("disable", "block an app"), ("enable", "let it in again")]:
     actions.add_parser(action, help=text).add_argument("name")
 args = parser.parse_args()
@@ -57,6 +63,9 @@ if args.action == "create":
 else:
     if args.action == "budget":
         found = run(lambda store: store.set_budget(args.name, args.amount))
+    elif args.action == "protect":
+        on = args.state == "on"
+        found = run(lambda store: store.set_protection(args.name, args.which, on))
     elif args.action == "cache":
         found = run(lambda store: store.set_cache(args.name, args.minutes))
     else:

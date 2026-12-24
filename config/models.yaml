@@ -28,6 +28,10 @@ models:
 # The rules are in sentinel/classify.py.
 auto: {easy: fast, hard: smart}
 
+# A small AI trained to spot attacks. It gives a score from 0 (normal) to 1 (attack), and
+# messages at or above block_above are refused. Without a Groq key, only the rules are used.
+attack_detector: {provider: groq, model: meta-llama/llama-prompt-guard-2-86m, block_above: 0.5}
+
 # Paid-plan prices in US dollars per 1 million tokens, checked on 2026-12-23.
 # The free plans cost nothing; Sentinel records what each call WOULD cost on the paid plan.
 # When a price changes, add a new line with its start date and keep the old one.

@@ -158,3 +158,20 @@ def test_usage_report_shows_auto_routing():
         assert (row["auto_calls"], row["auto_fast"], row["route_saved_usd"]) == (2, 1, Decimal("0.01"))
 
     with_store(scenario)
+
+
+def test_protection_is_on_by_default_and_can_be_switched_off():
+    async def scenario(store):
+        key = await store.create_app("support", Decimal(1))
+        app = await store.find_app(key)
+        assert app.hide_private and app.block_attacks
+        assert await store.set_protection("support", "privacy", False)
+        app = await store.find_app(key)
+        assert not app.hide_private and app.block_attacks
+        await store.record(Call("1", app.id, "fast", hidden=2))
+        await store.record(Call("2", app.id, "fast", status=400, outcome="attack_blocked",
+                                attack_reason="asks to ignore the rules"))
+        row = (await store.usage())[0]
+        assert (row["hidden"], row["attacks"], row["failed"]) == (2, 1, 0)
+
+    with_store(scenario)

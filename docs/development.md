@@ -20,10 +20,13 @@ python -m uvicorn sentinel.main:create_app --factory      # start Sentinel on po
 python scripts/ask.py "What is an API?"                   # ask, from a second terminal
 python scripts/usage.py                                   # calls and cost per app, today
 python scripts/eval_routing.py                            # how well "auto" chooses (no AI calls)
+python scripts/eval_protection.py                         # how well the guardrails work (no AI calls)
+python scripts/eval_protection.py --detector              # the same with the attack detector (3 minutes)
 python -m pytest                                          # tests (need PostgreSQL, no AI keys)
 ```
 
 Other app commands: `apps.py cache my-app 60` (save answers for 60 minutes, 0 = off),
+`apps.py protect my-app privacy off`, `apps.py protect my-app attacks off`,
 `apps.py budget my-app 1.00`, `apps.py disable my-app`, `apps.py enable my-app`.
 
 Simulate a provider problem by starting Sentinel with a wrong key:
@@ -45,6 +48,8 @@ and `x-sentinel-request-id` headers, plus `x-sentinel-cost-usd` when the cost is
 
 For `auto` requests, `x-sentinel-route` and `x-sentinel-route-reason` show the choice and why.
 
+`x-sentinel-hidden` is the number of private details that were hidden from the AI.
+
 `x-sentinel-cache` is `hit` (saved answer), `miss` (new answer) or `off` (not allowed for this
 request). Send `x-sentinel-cache: skip` to get a new answer.
 
@@ -55,6 +60,7 @@ All addresses except `/health` need an app key: `Authorization: Bearer sk-sentin
 | Status | Code | Meaning |
 |---|---|---|
 | 401 | `invalid_api_key` | App key missing, wrong or disabled |
+| 400 | `attack_blocked` | Refused by a safety check; the reason is in the call log |
 | 404 | `unknown_model` | Use a name from `config/models.yaml` |
 | 429 | `budget_exceeded` | Daily budget used up; `retry-after` says how long to wait |
 | 503 | `all_providers_failed` | Every model failed; `retry-after` says when to try again |

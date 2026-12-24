@@ -29,6 +29,8 @@ class App:
     daily_budget_usd: Decimal
     spent_today_usd: Decimal
     cache_minutes: int = 0  # how long its answers may be saved; 0 = never
+    hide_private: bool = True
+    block_attacks: bool = True
 
 
 @dataclass(frozen=True)
@@ -59,6 +61,8 @@ class Call:
     route: str | None = None                # for "auto": the name that was chosen
     route_reason: str | None = None
     route_saved_usd: Decimal | None = None  # by "auto" (an estimate)
+    hidden: int = 0                         # private details hidden from the AI
+    attack_reason: str | None = None        # why the message was refused as an attack
 
 
 def hash_key(key: str) -> str:
@@ -99,6 +103,7 @@ class Store:
             # can sneak database commands into a key ("SQL injection").
             await cursor.execute(
                 f"""SELECT id, name, daily_budget_usd, cache_minutes,
+                           hide_private, block_attacks,
                            (SELECT coalesce(sum(cost_usd), 0) FROM calls
                              WHERE app_id = apps.id AND created_at >= {TODAY}) AS spent_today_usd
                       FROM apps WHERE key_hash = %s AND active""",
@@ -112,11 +117,13 @@ class Store:
             await conn.execute(
                 """INSERT INTO calls (request_id, app_id, alias, status, outcome, answered_by,
                                       attempts, input_tokens, output_tokens, cost_usd, latency_ms,
-                                      saved_usd, route, route_reason, route_saved_usd)
+                                      saved_usd, route, route_reason, route_saved_usd,
+                                      hidden, attack_reason)
                    VALUES (%(request_id)s, %(app_id)s, %(alias)s, %(status)s, %(outcome)s,
                            %(answered_by)s, %(attempts)s, %(input_tokens)s, %(output_tokens)s,
                            %(cost_usd)s, %(latency_ms)s, %(saved_usd)s,
-                           %(route)s, %(route_reason)s, %(route_saved_usd)s)""",
+                           %(route)s, %(route_reason)s, %(route_saved_usd)s,
+                           %(hidden)s, %(attack_reason)s)""",
                 vars(call),
             )
 
@@ -166,6 +173,11 @@ class Store:
     async def set_active(self, name: str, active: bool) -> bool:
         return await self._change("UPDATE apps SET active = %s WHERE name = %s", (active, name))
 
+    async def set_protection(self, name: str, which: str, on: bool) -> bool:
+        # Column names can't be placeholders, so we choose from a fixed list of two.
+        column = {"privacy": "hide_private", "attacks": "block_attacks"}[which]
+        return await self._change(f"UPDATE apps SET {column} = %s WHERE name = %s", (on, name))
+
     async def set_cache(self, name: str, minutes: int) -> bool:
         """Change how long answers are kept. Answers saved under the old rule are deleted."""
         async with self.pool.connection() as conn:  # both changes happen, or neither
@@ -194,7 +206,11 @@ class Store:
                            count(*) FILTER (WHERE c.outcome = 'cache_hit')            AS cached,
                            count(*) FILTER (WHERE c.outcome = 'budget_exceeded')      AS blocked,
                            count(*) FILTER (WHERE c.status <> 200
-                                              AND c.outcome <> 'budget_exceeded')     AS failed,
+                                              AND c.outcome NOT IN
+                                                  ('budget_exceeded', 'attack_blocked'))
+                                                                                      AS failed,
+                           count(*) FILTER (WHERE c.outcome = 'attack_blocked')       AS attacks,
+                           coalesce(sum(c.hidden), 0)                                 AS hidden,
                            count(*) FILTER (WHERE c.status = 200 AND c.attempts > 1)  AS by_backup,
                            count(*) FILTER (WHERE c.status = 200 AND c.cost_usd IS NULL)
                                                                                       AS unknown_cost,

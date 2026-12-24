@@ -7,11 +7,15 @@ tool already speaks that format, so an app can use Sentinel by changing two sett
 THE ORDER OF CHECKS for each question:
   1. Which app is this?        no valid key   -> 401
   2. Is the request usable?    unknown model  -> 404
+     Hide private details     (privacy.py)
+     Known kind of attack?    yes            -> 400  (rules in attacks.py)
      "auto"? Then choose fast or smart now (classify.py)
   3. Is there a saved answer?  yes            -> send it, free of charge
   4. Any budget left today?    all spent      -> 429
+     Does the detector see an attack? yes    -> 400  (attacks.py)
   5. Ask the AI (router.py)    nobody answers -> 503
   6. Save the answer if allowed, write the call log, and send the answer back
+     with the private details put back in
 """
 
 import logging
@@ -28,10 +32,12 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from .attacks import Detector, broken_rule, new_text
 from .cache import cache_key, may_save, may_use_cache
 from .classify import classify
 from .config import Settings, load_settings
 from .costs import cost_of, count_tokens
+from .privacy import Mask, mask_request
 from .router import AllProvidersFailed, Router
 from .store import App, Call, SavedAnswer, Store
 
@@ -95,12 +101,15 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         async with httpx.AsyncClient(transport=transport) as client:
             app.state.store = store
             app.state.router = Router(settings, client)
+            app.state.detector = (
+                Detector(settings.attack_detector, client) if settings.attack_detector else None
+            )
             for alias, targets in settings.routes.items():
                 log.info("%s: %s", alias, " -> ".join(t.name for t in targets) or "NO API KEY")
             yield
         await store.close()
 
-    app = FastAPI(title="Sentinel", version="0.4.0", lifespan=lifespan)
+    app = FastAPI(title="Sentinel", version="0.5.0", lifespan=lifespan)
 
     @app.exception_handler(Refused)
     async def refused(request: Request, problem: Refused) -> JSONResponse:
@@ -151,6 +160,12 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             check_request(body)
             # exclude_unset: work only with what the app really sent.
             payload = body.model_dump(exclude_unset=True)
+            mask = Mask()
+            if caller.hide_private:
+                payload, mask = mask_request(payload)
+                call.hidden = len(mask)
+            if caller.block_attacks and (reason := broken_rule(new_text(payload["messages"]))):
+                refuse_attack(call, reason)
             if body.model == "auto":
                 choose_route(payload, call)
 
@@ -159,12 +174,16 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             wants_fresh = request.headers.get("x-sentinel-cache", "").lower() == "skip"
             if caller.cache_minutes > 0 and may_use_cache(payload) and not wants_fresh:
                 key = cache_key(caller.id, payload, [t.name for t in settings.routes[payload["model"]]])
-                saved = await find_saved(key, call)
+                saved = await find_saved(key, call, mask)
                 if saved:
                     return saved
 
             check_budget(caller)  # after the cache: a saved answer costs nothing
-            return await ask_ai(payload, request, call, caller, key)
+            if caller.block_attacks and request.app.state.detector:
+                score = await request.app.state.detector.score(new_text(payload["messages"]))
+                if score is not None and score >= settings.block_above:
+                    refuse_attack(call, f"detector score {score:.2f}")
+            return await ask_ai(payload, request, call, caller, key, mask)
         except Refused as problem:
             call.status, call.outcome = problem.status, problem.code
             raise
@@ -182,6 +201,12 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             raise Refused(503, "no_api_key", "No API key is set for this model.")
         if body.stream:
             raise Refused(400, "stream_not_supported", "Streaming is not supported yet.")
+
+    def refuse_attack(call: Call, reason: str):
+        """Say no without saying why: the exact reason would help an attacker try again."""
+        call.attack_reason = reason
+        log.warning("%s refused as an attack: %s", call.request_id, reason)
+        raise Refused(400, "attack_blocked", "This message was refused by a safety check.")
 
     def choose_route(payload: dict, call: Call):
         """Replace "auto" by "fast" or "smart", and note why."""
@@ -210,7 +235,7 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             settings.prices.get(model, []), today, call.input_tokens, call.output_tokens
         )
 
-    async def find_saved(key: str, call: Call) -> JSONResponse | None:
+    async def find_saved(key: str, call: Call, mask: Mask) -> JSONResponse | None:
         """Check 3: look for the same question in the cache."""
         started = time.perf_counter()
         try:
@@ -224,7 +249,7 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         call.answered_by = saved.answered_by
         call.cost_usd, call.saved_usd = 0, saved.cost_usd
         call.latency_ms = round((time.perf_counter() - started) * 1000)
-        return reply(200, saved.answer, call, cache="hit")
+        return reply(200, saved.answer, call, mask, cache="hit")
 
     def check_budget(caller: App):
         """Check 4: stop an app that has used up its money for today."""
@@ -237,7 +262,7 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             )
 
     async def ask_ai(
-        payload: dict, request: Request, call: Call, caller: App, key: str | None
+        payload: dict, request: Request, call: Call, caller: App, key: str | None, mask: Mask
     ) -> JSONResponse:
         """Check 5: ask the AI, and note what happened. key is None when we must not save."""
         started = time.perf_counter()
@@ -262,6 +287,7 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         call.cost_usd = price(result.target.name, call)
         call.route_saved_usd = saved_by_route(call)
 
+        # Saved with [EMAIL_1] still in place, so the cache never holds hidden details.
         if key and may_save(result.status, result.body):
             try:
                 await store.save_answer(
@@ -270,10 +296,10 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             except psycopg.Error as problem:
                 log.error("%s could not be saved in the cache: %s", call.request_id, problem)
 
-        return reply(result.status, result.body, call, cache="miss" if key else "off")
+        return reply(result.status, result.body, call, mask, cache="miss" if key else "off")
 
-    def reply(status: int, body: dict, call: Call, cache: str) -> JSONResponse:
-        """The answer goes back unchanged. Our own notes travel in headers (labels on the
+    def reply(status: int, body: dict, call: Call, mask: Mask, cache: str) -> JSONResponse:
+        """Hidden details are put back; nothing else is changed. Our own notes travel in headers (labels on the
         envelope), so apps that don't know Sentinel are not confused by extra fields."""
         headers = {
             "x-sentinel-request-id": call.request_id,
@@ -281,13 +307,14 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             "x-sentinel-attempts": str(call.attempts),
             "x-sentinel-latency-ms": str(call.latency_ms),
             "x-sentinel-cache": cache,
+            "x-sentinel-hidden": str(call.hidden),
         }
         if call.route:
             headers["x-sentinel-route"] = call.route
             headers["x-sentinel-route-reason"] = call.route_reason
         if call.cost_usd is not None:
             headers["x-sentinel-cost-usd"] = f"{call.cost_usd:.8f}"
-        return JSONResponse(body, status_code=status, headers=headers)
+        return JSONResponse(mask.restore(body), status_code=status, headers=headers)
 
     async def write_log(call: Call, caller: App):
         """Step 6. If saving fails, the app still gets its answer; we only report it."""
