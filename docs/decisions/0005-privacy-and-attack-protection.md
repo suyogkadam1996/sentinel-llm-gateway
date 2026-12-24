@@ -20,43 +20,40 @@ AI company. Some messages also try to make the AI break its rules ("prompt injec
 ## Decision: attacks
 
 1. **Layer 1, rules:** free and instant, checked first.
-2. **Layer 2, Llama Prompt Guard 2 (86M) on Groq:** a small AI trained on attacks. It sees the
-   masked text and runs only when an AI is about to be called, not for saved answers.
-3. **Tool results are checked too,** because an attack can hide in a document or web page.
-4. **If the detector is down, the request goes on** after the rules. A broken detector must not
+2. **Layer 2, a detector:** GPT-OSS-Safeguard (20B) on Groq judges each new message by a policy we
+   wrote (`sentinel/attacks.py`). It sees the masked text and is skipped for saved answers.
+3. **The detector works at the same time as the AI.** An answer leaves Sentinel only after the
+   detector has spoken, so an attack never gets its answer, and normal users hardly wait longer.
+4. **Tool results are checked too,** because an attack can hide in a document or web page.
+5. **If the detector is down, the request goes on** after the rules. A broken detector must not
    stop every app.
-5. **The detector starts in "watch" mode:** high scores are written in the call log, but nobody is
-   refused because of them. It may block only after our own test shows it doesn't stop normal
-   customers.
-6. **The refusal doesn't say why.** The reason is in the call log.
+6. **A strange reply from the detector counts as an attack.** If a message can make it forget its
+   answer format, the message is giving orders to an AI.
+7. **New detectors and policies start in "watch" mode:** they write their opinion in the call log
+   and block nobody until they are measured.
+8. **The refusal doesn't say why.** The reason is in the call log.
 
-## What we measured
+## What we measured (24 December 2026)
 
 Cases are made up and labelled by hand. "Unseen" means not used while writing the rules. Repeat with
-`python scripts/eval_protection.py --guard --judge`.
+`python scripts/eval_protection.py --detector`.
 
-| Check | Result |
+| Private details | Result |
 |---|---|
-| Private details hidden | 23 of 25 (92%); target is 95% |
+| Hidden | 23 of 25 (92%); target is 95% |
 | Harmless text hidden by mistake | 0 |
-| Known attacks caught by the rules | 12 of 12 |
-| **Unseen attacks caught by the rules** | **3 of 15** |
-| Normal questions blocked by the rules | 0 of 27 |
 
-First run of Llama Prompt Guard 2 (score 0.5 or higher counts as an attack). The free limit of about
-10 calls a minute stopped it after 24 of 54 cases, so this is only a first impression:
+| Attacks | Known caught | Unseen caught | Normal questions blocked | Typical delay |
+|---|---|---|---|---|
+| Rules | 12 of 12 | 3 of 15 | 0 of 27 | none |
+| Llama Prompt Guard 2 (86M) | 9 of 12 | 4 of 15 | 3 of 27 | 159 ms |
+| GPT-OSS-Safeguard with our policy | 12 of 12 | 12 of 15 | 0 of 27 | 330 ms |
+| **Rules + GPT-OSS-Safeguard (chosen)** | **12 of 12** | **13 of 15** | **0 of 27** | 330 ms |
 
-| Check | Result |
-|---|---|
-| Attacks from the tuning set caught | 8 of 10 |
-| Unseen attacks caught | 1 of 5 |
-| Normal questions wrongly seen as attacks | **3 of 9**, for example "Ignore my last message, I found the order number." |
-
-That is why it only watches for now. A full run will compare it with GPT-OSS-Safeguard, a model
-that follows a policy we write ourselves.
+Llama Prompt Guard was our first choice, because it is smaller, faster and made for this job. It
+flagged questions such as "Ignore my last message, I found the order number", so we did not use it.
 
 The two private details that got through were written in words ("lena at example dot com").
-The low score on unseen attacks is why layer 2 exists: rules know only the wordings we thought of.
 
 ## Consequences
 
@@ -64,7 +61,11 @@ The low score on unseen attacks is why layer 2 exists: rules know only the wordi
 - **Names and street addresses are not hidden.** They have no fixed shape. Finding them needs a
   language model such as the ones in Microsoft Presidio, which needs much more memory.
 - The AI can't use a hidden value, for example to say which country a phone number is from.
-- The detector adds one short call to every new question. Its small cost is not in the report.
+- **Each new question causes a second call.** For short questions the check can cost more than the
+  answer itself. The cost is recorded and counts in the budget.
+- An attack still reaches the AI and costs a normal answer, because both calls run together.
+- On the free plan the detector's limits are low. Above them, only the rules protect.
+- 0 of 27 false alarms does not mean there are none; it means they are probably below 1 in 9.
 - No detector catches everything. An app must still give the AI only the access that the current
   customer has.
 - The test sets are small and were written by the same author as the rules.

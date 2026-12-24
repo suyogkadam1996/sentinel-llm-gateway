@@ -28,15 +28,11 @@ models:
 # The rules are in sentinel/classify.py.
 auto: {easy: fast, hard: smart}
 
-# A small AI trained to spot attacks. It gives a score from 0 (normal) to 1 (attack).
-#   mode: watch   only write high scores in the call log; nobody is refused because of it
-#   mode: block   refuse messages with a score at or above block_above
-# It stays on "watch" until our own test shows that it doesn't stop normal customers.
-attack_detector:
-  provider: groq
-  model: meta-llama/llama-prompt-guard-2-86m
-  block_above: 0.5
-  mode: watch
+# An AI that checks new messages for attacks, using the policy in sentinel/attacks.py.
+#   mode: block   refuse attacks
+#   mode: watch   only write them in the call log; use this to try out a new detector or policy
+# We measured it before switching it to "block": see docs/decisions/0005.
+attack_detector: {provider: groq, model: openai/gpt-oss-safeguard-20b, mode: block}
 
 # Paid-plan prices in US dollars per 1 million tokens, checked on 2026-12-23.
 # The free plans cost nothing; Sentinel records what each call WOULD cost on the paid plan.
@@ -46,6 +42,8 @@ prices:
     - {from: 2026-12-01, input: 0.17, output: 0.36}
   groq/openai/gpt-oss-120b:
     - {from: 2026-12-01, input: 0.33, output: 0.71}
+  groq/openai/gpt-oss-safeguard-20b:
+    - {from: 2026-12-01, input: 0.17, output: 0.36}
   gemini/gemini-3.5-flash-lite:
     - {from: 2026-12-01, input: 0.30, output: 2.50}
   gemini/gemini-3.8-flash:

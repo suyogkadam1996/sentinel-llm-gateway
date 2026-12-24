@@ -38,8 +38,7 @@ class Settings:
     cooldown_seconds: float = 60.0   # how long to skip a provider that just failed
     prices: dict[str, list[Price]] = field(default_factory=dict)  # model name -> its prices
     auto: dict[str, str] = field(default_factory=dict)  # {"easy": "fast", "hard": "smart"}
-    attack_detector: Target | None = None  # the small AI that scores attacks, if there is one
-    block_above: float = 0.5               # a score this high counts as an attack
+    attack_detector: Target | None = None  # the AI that looks for attacks, if there is one
     detector_blocks: bool = False          # False = only write it in the call log
 
 
@@ -81,7 +80,6 @@ def load_settings(path: Path = DEFAULT_CONFIG, env=os.environ) -> Settings:
         prices=prices,
         auto=raw.get("auto", {}),
         attack_detector=target(detector) if detector and detector["provider"] in keys else None,
-        block_above=float(detector["block_above"]) if detector else 0.5,
         detector_blocks=bool(detector) and detector.get("mode") == "block",
         timeout_seconds=float(env.get("SENTINEL_TIMEOUT_SECONDS", 20)),
         cooldown_seconds=float(env.get("SENTINEL_COOLDOWN_SECONDS", 60)),

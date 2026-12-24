@@ -16,6 +16,7 @@ from dataclasses import dataclass
 import httpx
 
 from .config import Settings, Target
+from .tracing import AI, step
 
 log = logging.getLogger("sentinel.router")
 
@@ -67,7 +68,9 @@ class Router:
                 continue
 
             try:
-                response = await self._call(target, payload)
+                with step(AI + target.name) as note:
+                    response = await self._call(target, payload)
+                    note(f"HTTP {response.status_code}")
             except httpx.TimeoutException:
                 self._fail(target, attempts, "timeout")
                 continue

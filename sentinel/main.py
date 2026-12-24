@@ -12,18 +12,20 @@ THE ORDER OF CHECKS for each question:
      "auto"? Then choose fast or smart now (classify.py)
   3. Is there a saved answer?  yes            -> send it, free of charge
   4. Any budget left today?    all spent      -> 429
-     Does the detector see an attack? yes    -> 400, or only a note in "watch" mode
   5. Ask the AI (router.py)    nobody answers -> 503
+     and, at the same time, the attack detector: attack -> 400, and the answer is thrown away
   6. Save the answer if allowed, write the call log, and send the answer back
      with the private details put back in
 """
 
+import asyncio
 import logging
 import os
 import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Annotated
 
 import httpx
@@ -40,6 +42,7 @@ from .costs import cost_of, count_tokens
 from .privacy import Mask, mask_request
 from .router import AllProvidersFailed, Router
 from .store import App, Call, SavedAnswer, Store
+from .tracing import begin, step
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 # httpx logs every call by itself; our own lines already say what matters.
@@ -69,10 +72,12 @@ class Refused(Exception):
 
 async def current_app(request: Request) -> App:
     """Check 1: find the app that owns the key in the Authorization header."""
+    request.state.trace = begin()  # the clock starts here
     scheme, _, key = request.headers.get("authorization", "").partition(" ")
     app = None
     if scheme.lower() == "bearer" and key.strip():
-        app = await request.app.state.store.find_app(key.strip())
+        with step("find app"):
+            app = await request.app.state.store.find_app(key.strip())
     if app is None:
         # The same message for "no key", "wrong key" and "switched off", so a stranger
         # testing keys learns nothing.
@@ -109,7 +114,7 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             yield
         await store.close()
 
-    app = FastAPI(title="Sentinel", version="0.5.0", lifespan=lifespan)
+    app = FastAPI(title="Sentinel", version="0.6.0", lifespan=lifespan)
 
     @app.exception_handler(Refused)
     async def refused(request: Request, problem: Refused) -> JSONResponse:
@@ -162,9 +167,14 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             payload = body.model_dump(exclude_unset=True)
             mask = Mask()
             if caller.hide_private:
-                payload, mask = mask_request(payload)
-                call.hidden = len(mask)
-            if caller.block_attacks and (reason := broken_rule(new_text(payload["messages"]))):
+                with step("hide private details") as note:
+                    payload, mask = mask_request(payload)
+                    call.hidden = len(mask)
+                    note(f"{call.hidden} hidden")
+            text = new_text(payload["messages"]) if caller.block_attacks else ""
+            with step("attack rules"):
+                reason = broken_rule(text)
+            if reason:
                 refuse_attack(call, reason)
             if body.model == "auto":
                 choose_route(payload, call)
@@ -179,20 +189,16 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
                     return saved
 
             check_budget(caller)  # after the cache: a saved answer costs nothing
-            if caller.block_attacks and request.app.state.detector:
-                score = await request.app.state.detector.score(new_text(payload["messages"]))
-                if score is not None and score >= settings.block_above:
-                    if settings.detector_blocks:
-                        refuse_attack(call, f"detector score {score:.2f}")
-                    call.attack_reason = f"watching: detector score {score:.2f}"
-                    log.warning("%s looks like an attack (score %.2f), not refused: watch mode",
-                                call.request_id, score)
-            return await ask_ai(payload, request, call, caller, key, mask)
+            return await ask_ai(payload, request, call, caller, key, mask, text)
         except Refused as problem:
             call.status, call.outcome = problem.status, problem.code
             raise
         finally:
             # "finally" runs whether the call worked or not, so refused calls are logged too.
+            trace = request.state.trace
+            total = trace.now()
+            call.total_ms, call.overhead_ms = round(total), trace.overhead(total)
+            call.steps = trace.steps
             await write_log(call, caller)
 
     def check_request(body: ChatRequest):
@@ -212,9 +218,25 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         log.warning("%s refused as an attack: %s", call.request_id, reason)
         raise Refused(400, "attack_blocked", "This message was refused by a safety check.")
 
+    async def detect(detector: Detector | None, text: str, call: Call) -> bool:
+        """True when the detector sees an attack and is allowed to block it."""
+        if detector is None or not text:
+            return False
+        with step("attack detector") as note:
+            found = await detector.check(text)
+            note({True: "attack", False: "ok", None: "not available"}[found.attack])
+        call.check_cost_usd = cost_today(
+            detector.target.name, found.tokens_in, found.tokens_out) or Decimal(0)
+        if found.attack and not settings.detector_blocks:
+            call.attack_reason = "watching: attack detector"
+            log.warning("%s looks like an attack, not refused: watch mode", call.request_id)
+        return bool(found.attack) and settings.detector_blocks
+
     def choose_route(payload: dict, call: Call):
         """Replace "auto" by "fast" or "smart", and note why."""
-        verdict = classify(payload["messages"])
+        with step("easy or hard?") as note:
+            verdict = classify(payload["messages"])
+            note(verdict.reason)
         easy, hard = settings.auto["easy"], settings.auto["hard"]
         chosen, other = (hard, easy) if verdict.hard else (easy, hard)
         if not settings.routes[chosen]:  # no API key for any of its models
@@ -230,20 +252,20 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         strong = settings.routes[settings.auto["hard"]]
         if not strong:
             return None
-        strong_cost = price(strong[0].name, call)
+        strong_cost = cost_today(strong[0].name, call.input_tokens, call.output_tokens)
         return None if strong_cost is None else strong_cost - call.cost_usd
 
-    def price(model: str, call: Call):
+    def cost_today(model: str, tokens_in: int | None, tokens_out: int | None):
         today = datetime.now(timezone.utc).date()
-        return cost_of(
-            settings.prices.get(model, []), today, call.input_tokens, call.output_tokens
-        )
+        return cost_of(settings.prices.get(model, []), today, tokens_in, tokens_out)
 
     async def find_saved(key: str, call: Call, mask: Mask) -> JSONResponse | None:
         """Check 3: look for the same question in the cache."""
         started = time.perf_counter()
         try:
-            saved = await store.find_answer(key)
+            with step("find saved answer") as note:
+                saved = await store.find_answer(key)
+                note("hit" if saved else "miss")
         except psycopg.Error as problem:
             log.error("cache could not be read: %s", problem)
             return None  # the cache is a bonus: without it, just ask the AI
@@ -266,13 +288,24 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             )
 
     async def ask_ai(
-        payload: dict, request: Request, call: Call, caller: App, key: str | None, mask: Mask
+        payload: dict, request: Request, call: Call, caller: App, key: str | None,
+        mask: Mask, text: str,
     ) -> JSONResponse:
-        """Check 5: ask the AI, and note what happened. key is None when we must not save."""
+        """Check 5: ask the AI, and note what happened. key is None when we must not save.
+
+        The attack detector works at the same time, so nobody waits for it first. That is safe:
+        an answer only leaves Sentinel after the detector has spoken, and an AI can't do
+        anything by itself; tools are run by the app, after it gets the answer.
+        """
+        checking = asyncio.create_task(detect(request.app.state.detector, text, call))
         started = time.perf_counter()
         try:
             result = await request.app.state.router.complete(payload["model"], payload)
-        except AllProvidersFailed as failure:
+        except BaseException as problem:
+            checking.cancel()
+            if not isinstance(problem, AllProvidersFailed):
+                raise
+            failure = problem
             call.attempts = len(failure.attempts)
             tried = ", ".join(f"{a.target}: {a.outcome}" for a in failure.attempts)
             log.error("%s failed on every provider (%s)", call.request_id, tried)
@@ -288,15 +321,19 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         call.answered_by = result.target.name
         call.attempts = len(result.attempts)
         call.input_tokens, call.output_tokens = count_tokens(result.body)
-        call.cost_usd = price(result.target.name, call)
+        call.cost_usd = cost_today(result.target.name, call.input_tokens, call.output_tokens)
         call.route_saved_usd = saved_by_route(call)
+
+        if await checking:  # an attack: the answer is not saved and not sent
+            refuse_attack(call, "attack detector")
 
         # Saved with [EMAIL_1] still in place, so the cache never holds hidden details.
         if key and may_save(result.status, result.body):
             try:
-                await store.save_answer(
-                    key, caller, SavedAnswer(result.body, call.answered_by, call.cost_usd)
-                )
+                with step("save answer"):
+                    await store.save_answer(
+                        key, caller, SavedAnswer(result.body, call.answered_by, call.cost_usd)
+                    )
             except psycopg.Error as problem:
                 log.error("%s could not be saved in the cache: %s", call.request_id, problem)
 
@@ -316,6 +353,8 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         if call.route:
             headers["x-sentinel-route"] = call.route
             headers["x-sentinel-route-reason"] = call.route_reason
+        if call.check_cost_usd:
+            headers["x-sentinel-check-cost-usd"] = f"{call.check_cost_usd:.8f}"
         if call.cost_usd is not None:
             headers["x-sentinel-cost-usd"] = f"{call.cost_usd:.8f}"
         return JSONResponse(mask.restore(body), status_code=status, headers=headers)

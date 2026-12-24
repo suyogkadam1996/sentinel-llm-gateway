@@ -22,7 +22,7 @@ class FakeStore:
     async def find_app(self, key):
         if self.find_error:
             raise self.find_error
-        spent = sum((c.cost_usd or 0 for c in self.calls), Decimal(0))
+        spent = sum(((c.cost_usd or 0) + c.check_cost_usd for c in self.calls), Decimal(0))
         if key != APP_KEY:
             return None
         return App(1, "test-app", self.budget, spent, self.cache_minutes, *self.protections)

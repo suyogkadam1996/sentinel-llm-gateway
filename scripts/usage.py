@@ -44,3 +44,6 @@ if hidden or attacks:
 suspicious = sum(r["suspicious"] for r in rows)
 if suspicious:
     print(f"The attack detector found {suspicious} more message(s) suspicious (not refused: watch mode).")
+checks = sum(r["check_cost_usd"] for r in rows)
+if checks:
+    print(f"The attack checks cost ${checks:.6f}, on top of the costs above.")

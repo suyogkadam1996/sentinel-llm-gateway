@@ -6,7 +6,7 @@ tests of the web service use a simple stand-in instead.
 
 import hashlib
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
@@ -63,6 +63,10 @@ class Call:
     route_saved_usd: Decimal | None = None  # by "auto" (an estimate)
     hidden: int = 0                         # private details hidden from the AI
     attack_reason: str | None = None        # why the message was refused as an attack
+    check_cost_usd: Decimal = Decimal(0)    # what the attack check cost
+    total_ms: int = 0
+    overhead_ms: float = 0
+    steps: list[dict] = field(default_factory=list)  # see tracing.py
 
 
 def hash_key(key: str) -> str:
@@ -104,7 +108,7 @@ class Store:
             await cursor.execute(
                 f"""SELECT id, name, daily_budget_usd, cache_minutes,
                            hide_private, block_attacks,
-                           (SELECT coalesce(sum(cost_usd), 0) FROM calls
+                           (SELECT coalesce(sum(coalesce(cost_usd, 0) + check_cost_usd), 0) FROM calls
                              WHERE app_id = apps.id AND created_at >= {TODAY}) AS spent_today_usd
                       FROM apps WHERE key_hash = %s AND active""",
                 (hash_key(key),),
@@ -118,13 +122,14 @@ class Store:
                 """INSERT INTO calls (request_id, app_id, alias, status, outcome, answered_by,
                                       attempts, input_tokens, output_tokens, cost_usd, latency_ms,
                                       saved_usd, route, route_reason, route_saved_usd,
-                                      hidden, attack_reason)
+                                      hidden, attack_reason, check_cost_usd, total_ms, overhead_ms, steps)
                    VALUES (%(request_id)s, %(app_id)s, %(alias)s, %(status)s, %(outcome)s,
                            %(answered_by)s, %(attempts)s, %(input_tokens)s, %(output_tokens)s,
                            %(cost_usd)s, %(latency_ms)s, %(saved_usd)s,
                            %(route)s, %(route_reason)s, %(route_saved_usd)s,
-                           %(hidden)s, %(attack_reason)s)""",
-                vars(call),
+                           %(hidden)s, %(attack_reason)s, %(check_cost_usd)s, %(total_ms)s,
+                           %(overhead_ms)s, %(steps)s)""",
+                {**vars(call), "steps": Json(call.steps)},
             )
 
     async def find_answer(self, key: str) -> SavedAnswer | None:
@@ -219,6 +224,7 @@ class Store:
                            coalesce(sum(c.input_tokens), 0)                           AS tokens_in,
                            coalesce(sum(c.output_tokens), 0)                          AS tokens_out,
                            coalesce(sum(c.cost_usd), 0)                               AS cost_usd,
+                           coalesce(sum(c.check_cost_usd), 0)                         AS check_cost_usd,
                            coalesce(sum(c.saved_usd), 0)                              AS saved_usd,
                            count(*) FILTER (WHERE c.route IS NOT NULL)                AS auto_calls,
                            count(*) FILTER (WHERE c.route = 'fast')                   AS auto_fast,
@@ -226,4 +232,34 @@ class Store:
                       FROM apps a LEFT JOIN calls c ON c.app_id = a.id {period}
                      GROUP BY a.id ORDER BY sum(c.cost_usd) DESC NULLS LAST, a.name"""
             )
+            return await cursor.fetchall()
+
+    async def recent_calls(self, limit: int = 10, slowest: bool = False) -> list[dict]:
+        """The newest (or the slowest) calls that have a trace."""
+        order = "c.total_ms DESC" if slowest else "c.created_at DESC"
+        return await self._read(
+            f"""SELECT c.request_id, a.name AS app, c.outcome, c.answered_by, c.total_ms,
+                       c.overhead_ms, c.steps
+                  FROM calls c JOIN apps a ON a.id = c.app_id
+                 WHERE c.steps IS NOT NULL ORDER BY {order} LIMIT %s""", (limit,))
+
+    async def one_call(self, request_id: str) -> dict | None:
+        rows = await self._read(
+            """SELECT c.*, a.name AS app FROM calls c JOIN apps a ON a.id = c.app_id
+                WHERE c.request_id = %s AND c.steps IS NOT NULL""", (request_id,))
+        return rows[0] if rows else None
+
+    async def speed(self) -> dict:
+        """How much time Sentinel adds. p95 = 95 of 100 requests are faster than this."""
+        rows = await self._read(
+            """SELECT count(*) AS calls,
+                      percentile_cont(0.5) WITHIN GROUP (ORDER BY overhead_ms)  AS overhead_p50,
+                      percentile_cont(0.95) WITHIN GROUP (ORDER BY overhead_ms) AS overhead_p95
+                 FROM calls WHERE steps IS NOT NULL AND outcome = 'ok'""")
+        return rows[0]
+
+    async def _read(self, sql: str, values: tuple = ()) -> list[dict]:
+        async with self.pool.connection() as conn:
+            cursor = conn.cursor(row_factory=dict_row)
+            await cursor.execute(sql, values)
             return await cursor.fetchall()

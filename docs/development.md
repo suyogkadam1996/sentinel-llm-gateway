@@ -18,10 +18,12 @@ python scripts/apps.py create my-app --budget 0.50        # new app; shows its k
 export SENTINEL_API_KEY=...                               # the key from the line above
 python -m uvicorn sentinel.main:create_app --factory      # start Sentinel on port 8000
 python scripts/ask.py "What is an API?"                   # ask, from a second terminal
+python scripts/trace.py                                   # newest requests, and the time Sentinel adds
+python scripts/trace.py req_...                           # every step of one request
 python scripts/usage.py                                   # calls and cost per app, today
 python scripts/eval_routing.py                            # how well "auto" chooses (no AI calls)
 python scripts/eval_protection.py                         # how well the guardrails work (no AI calls)
-python scripts/eval_protection.py --guard --judge         # the same with two attack detectors (26 minutes)
+python scripts/eval_protection.py --detector              # the same with the attack detector (20 minutes)
 python -m pytest                                          # tests (need PostgreSQL, no AI keys)
 ```
 
@@ -44,7 +46,8 @@ GROQ_API_KEY=wrong python -m uvicorn sentinel.main:create_app --factory
 | `GET /health` | Show whether Sentinel runs and which models have a key |
 
 Every answer carries `x-sentinel-answered-by`, `x-sentinel-attempts`, `x-sentinel-latency-ms`
-and `x-sentinel-request-id` headers, plus `x-sentinel-cost-usd` when the cost is known.
+and `x-sentinel-request-id` headers, plus `x-sentinel-cost-usd` when the cost is known
+and `x-sentinel-check-cost-usd` for the attack check.
 
 For `auto` requests, `x-sentinel-route` and `x-sentinel-route-reason` show the choice and why.
 

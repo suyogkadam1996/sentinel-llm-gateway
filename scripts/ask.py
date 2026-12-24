@@ -59,3 +59,6 @@ if answer.usage and not from_cache:
     print(f"[tokens]       {answer.usage.prompt_tokens} in, {answer.usage.completion_tokens} out")
 if "x-sentinel-cost-usd" in raw.headers:
     print(f"[cost]         ${raw.headers['x-sentinel-cost-usd']} (paid-plan price)")
+if "x-sentinel-check-cost-usd" in raw.headers:
+    print(f"[attack check] ${raw.headers['x-sentinel-check-cost-usd']}")
+print(f"[see steps]    python scripts/trace.py {raw.headers['x-sentinel-request-id']}")
