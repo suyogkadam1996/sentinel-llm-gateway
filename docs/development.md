@@ -94,3 +94,18 @@ client.chat.completions.create(model="auto", messages=[...])
 |---|---|---|
 | `SENTINEL_TIMEOUT_SECONDS` | 20 | Stop waiting for a silent provider |
 | `SENTINEL_COOLDOWN_SECONDS` | 60 | Skip a failed model for this long |
+
+## Deploy (free plans)
+
+The public demo runs on Streamlit Community Cloud with a Neon PostgreSQL database.
+
+1. Create a Neon project and copy its connection string (without connection pooling).
+2. Run `python scripts/setup_database.py --demo --cloud`. It asks for the string without showing it.
+3. On Streamlit Community Cloud, deploy this repository with `ui/app.py` as the main file and Python 3.12.
+   Add the secrets `DATABASE_URL`, `GROQ_API_KEY` and `LLM_API_KEY`.
+
+Every push to `main` updates the app.
+
+## Diagrams
+
+`python docs/images/source/make_diagrams.py` draws both README diagrams as SVG.
