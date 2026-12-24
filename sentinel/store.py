@@ -14,6 +14,8 @@ from psycopg.rows import class_row, dict_row
 from psycopg.types.json import Json
 from psycopg_pool import AsyncConnectionPool
 
+from .users import User, hash_password, password_matches
+
 SCHEMA_DIR = Path(__file__).resolve().parent.parent / "db"
 
 # Midnight today, in UTC (world standard time), so every server agrees when a day starts.
@@ -83,7 +85,9 @@ class Store:
         # A pool keeps a few connections open and lends them out. Opening a new
         # connection for every request would be slow.
         self.pool = AsyncConnectionPool(
-            database_url, min_size=1, max_size=5, timeout=5, open=False
+            database_url, min_size=1, max_size=5, timeout=10, open=False,
+            # Cloud databases close connections that were idle. Test one before lending it out.
+            check=AsyncConnectionPool.check_connection,
         )
 
     async def open(self):
@@ -169,6 +173,13 @@ class Store:
                 (name, hash_key(key), daily_budget_usd),
             )
         return key
+
+    async def new_key(self, name: str) -> str | None:
+        """Give an app a new key; the old one stops working. None if there is no such app."""
+        key = f"sk-sentinel-{secrets.token_urlsafe(32)}"
+        found = await self._change(
+            "UPDATE apps SET key_hash = %s WHERE name = %s", (hash_key(key), name))
+        return key if found else None
 
     async def set_budget(self, name: str, daily_budget_usd: Decimal) -> bool:
         return await self._change(
@@ -257,6 +268,34 @@ class Store:
                       percentile_cont(0.95) WITHIN GROUP (ORDER BY overhead_ms) AS overhead_p95
                  FROM calls WHERE steps IS NOT NULL AND outcome = 'ok'""")
         return rows[0]
+
+    async def daily(self, days: int = 14) -> list[dict]:
+        """How many requests per day, and how they ended."""
+        return await self._read(
+            """SELECT (created_at AT TIME ZONE 'UTC')::date AS day,
+                      CASE WHEN outcome = 'ok' THEN 'Answered by an AI'
+                           WHEN outcome = 'cache_hit' THEN 'Saved answer'
+                           ELSE 'Refused or failed' END AS result,
+                      count(*) AS requests
+                 FROM calls WHERE created_at >= now() - make_interval(days => %s)
+                GROUP BY 1, 2 ORDER BY 1, 2""", (days,))
+
+    # ---------- Used by the web app ----------
+
+    async def save_user(self, user: User, password: str):
+        async with self.pool.connection() as conn:
+            await conn.execute(
+                """INSERT INTO users (email, name, role, password_hash) VALUES (%s, %s, %s, %s)
+                   ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, role = EXCLUDED.role,
+                                                     password_hash = EXCLUDED.password_hash""",
+                (user.email, user.name, user.role, hash_password(password)))
+
+    async def sign_in(self, email: str, password: str) -> User | None:
+        rows = await self._read("SELECT * FROM users WHERE email = %s", (email.strip().lower(),))
+        row = rows[0] if rows else None
+        if not password_matches(password, row["password_hash"] if row else None):
+            return None
+        return User(row["email"], row["name"], row["role"])
 
     async def _read(self, sql: str, values: tuple = ()) -> list[dict]:
         async with self.pool.connection() as conn:

@@ -1,6 +1,7 @@
 """Manage the apps that may use Sentinel.
 
     python scripts/apps.py create support-bot --budget 0.50
+    python scripts/apps.py newkey support-bot        the old key stops working
     python scripts/apps.py budget support-bot 1.00
     python scripts/apps.py cache support-bot 60      save answers for 60 minutes (0 = off)
     python scripts/apps.py protect support-bot privacy off    stop hiding private details
@@ -38,6 +39,7 @@ actions = parser.add_subparsers(dest="action", required=True)
 create = actions.add_parser("create", help="add an app and show its key once")
 create.add_argument("name")
 create.add_argument("--budget", type=dollars, default=Decimal("0.50"), help="dollars per day")
+actions.add_parser("newkey", help="replace a lost key").add_argument("name")
 budget = actions.add_parser("budget", help="change the daily budget")
 budget.add_argument("name")
 budget.add_argument("amount", type=dollars)
@@ -60,6 +62,9 @@ if args.action == "create":
     print(f"App {args.name} created, with ${args.budget} a day.")
     print("Copy this line now. The key is shown only once:\n")
     print(f"export SENTINEL_API_KEY={key}\n")
+elif args.action == "newkey":
+    key = run(lambda store: store.new_key(args.name))
+    print(f"\nexport SENTINEL_API_KEY={key}\n" if key else f"There is no app called {args.name}.")
 else:
     if args.action == "budget":
         found = run(lambda store: store.set_budget(args.name, args.amount))

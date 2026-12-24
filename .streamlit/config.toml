@@ -1,0 +1,10 @@
+# Streamlit settings for the web app (ui/app.py).
+[server]
+headless = true          # don't try to open a browser on the server
+
+[browser]
+gatherUsageStats = false # don't send usage statistics to Streamlit
+
+[theme]
+base = "light"
+primaryColor = "#2f6f5e"

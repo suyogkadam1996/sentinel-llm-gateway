@@ -7,4 +7,5 @@ PyYAML==6.0.5
 psycopg[binary]==3.3.11
 psycopg-pool==3.3.4
 openai==3.76.1
+streamlit==1.69.0
 pytest==9.2.0

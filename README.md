@@ -18,6 +18,7 @@ backups when a provider is down, and the platform team sees what every app costs
 - **Attack protection:** attempts to break the AI's rules are refused, by rules and by a second AI
 - **Tracing:** see every step of a request and how long it took
 - **Quality scores:** an AI judge marks the answers of each model against a checklist
+- **Web app:** try the gateway in a browser, and a dashboard for the platform team
 - **Call log:** every call is recorded with app, model, tokens and cost, but never the message text
 - **Answer cache:** exact repeats are answered at once and for free, if the app switches it on
 - **Daily budgets:** an app that has spent its budget is blocked until the next day
@@ -70,6 +71,7 @@ sentinel/    main.py (web service), router.py (fallback), classify.py (easy or h
 config/      models.yaml: which model answers for which name, and the price list
 db/          database tables
 data/        labelled examples for testing the automatic choice, the guardrails and answer quality
+ui/          the web app
 scripts/     ask.py, apps.py (manage apps), usage.py (cost report),
              trace.py (steps of a request)
 tests/       simulated providers, real PostgreSQL
@@ -93,4 +95,5 @@ Design decisions: [own routing core instead of LiteLLM](docs/decisions/0001-own-
 [automatic model choice](docs/decisions/0004-rule-based-routing.md) ·
 [privacy and attack protection](docs/decisions/0005-privacy-and-attack-protection.md) ·
 [tracing](docs/decisions/0006-tracing.md) ·
-[quality scores](docs/decisions/0007-quality-scores.md) · Goals: [customer brief](docs/customer-brief.md)
+[quality scores](docs/decisions/0007-quality-scores.md) ·
+[web app](docs/decisions/0008-web-app-and-demo.md) · Goals: [customer brief](docs/customer-brief.md)

@@ -20,6 +20,8 @@ python -m uvicorn sentinel.main:create_app --factory      # start Sentinel on po
 python scripts/ask.py "What is an API?"                   # ask, from a second terminal
 python scripts/trace.py                                   # newest requests, and the time Sentinel adds
 python scripts/trace.py req_...                           # every step of one request
+python scripts/setup_database.py --demo                   # demo accounts and sample traffic
+streamlit run ui/app.py                                   # the web app on port 8501
 python scripts/usage.py                                   # calls and cost per app, today
 python scripts/eval_routing.py                            # how well "auto" chooses (no AI calls)
 python scripts/eval_protection.py                         # how well the guardrails work (no AI calls)
