@@ -145,3 +145,16 @@ def test_usage_report_shows_savings():
             == (1, Decimal("0.03"), 0, 0)
 
     with_store(scenario)
+
+
+def test_usage_report_shows_auto_routing():
+    async def scenario(store):
+        app = await store.find_app(await store.create_app("support", Decimal(1)))
+        await store.record(Call("1", app.id, "auto", route="fast", route_reason="short and simple",
+                                route_saved_usd=Decimal("0.01")))
+        await store.record(Call("2", app.id, "auto", route="smart", route_reason="long question"))
+        await store.record(Call("3", app.id, "fast"))
+        row = (await store.usage())[0]
+        assert (row["auto_calls"], row["auto_fast"], row["route_saved_usd"]) == (2, 1, Decimal("0.01"))
+
+    with_store(scenario)

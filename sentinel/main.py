@@ -7,6 +7,7 @@ tool already speaks that format, so an app can use Sentinel by changing two sett
 THE ORDER OF CHECKS for each question:
   1. Which app is this?        no valid key   -> 401
   2. Is the request usable?    unknown model  -> 404
+     "auto"? Then choose fast or smart now (classify.py)
   3. Is there a saved answer?  yes            -> send it, free of charge
   4. Any budget left today?    all spent      -> 429
   5. Ask the AI (router.py)    nobody answers -> 503
@@ -28,6 +29,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .cache import cache_key, may_save, may_use_cache
+from .classify import classify
 from .config import Settings, load_settings
 from .costs import cost_of, count_tokens
 from .router import AllProvidersFailed, Router
@@ -98,7 +100,7 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             yield
         await store.close()
 
-    app = FastAPI(title="Sentinel", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="Sentinel", version="0.4.0", lifespan=lifespan)
 
     @app.exception_handler(Refused)
     async def refused(request: Request, problem: Refused) -> JSONResponse:
@@ -129,6 +131,8 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
     async def models(caller: CurrentApp):
         """The names an app may ask for, in OpenAI's format."""
         names = [alias for alias, targets in settings.routes.items() if targets]
+        if settings.auto and names:
+            names.insert(0, "auto")
         return {
             "object": "list",
             "data": [{"id": n, "object": "model", "owned_by": "sentinel"} for n in names],
@@ -147,12 +151,14 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             check_request(body)
             # exclude_unset: work only with what the app really sent.
             payload = body.model_dump(exclude_unset=True)
+            if body.model == "auto":
+                choose_route(payload, call)
 
             # The app must have switched saving on, and can still skip it for one question.
             key = None
             wants_fresh = request.headers.get("x-sentinel-cache", "").lower() == "skip"
             if caller.cache_minutes > 0 and may_use_cache(payload) and not wants_fresh:
-                key = cache_key(caller.id, payload, [t.name for t in settings.routes[body.model]])
+                key = cache_key(caller.id, payload, [t.name for t in settings.routes[payload["model"]]])
                 saved = await find_saved(key, call)
                 if saved:
                     return saved
@@ -168,13 +174,41 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
 
     def check_request(body: ChatRequest):
         """Check 2: refuse unusable requests before doing any work."""
-        if body.model not in settings.routes:
-            known = ", ".join(settings.routes)
+        names = {body.model} if body.model != "auto" else set(settings.auto.values())
+        if not names or not names <= settings.routes.keys():
+            known = ", ".join([*(["auto"] if settings.auto else []), *settings.routes])
             raise Refused(404, "unknown_model", f"Unknown model. Use one of: {known}.")
-        if not settings.routes[body.model]:
+        if not any(settings.routes[name] for name in names):
             raise Refused(503, "no_api_key", "No API key is set for this model.")
         if body.stream:
             raise Refused(400, "stream_not_supported", "Streaming is not supported yet.")
+
+    def choose_route(payload: dict, call: Call):
+        """Replace "auto" by "fast" or "smart", and note why."""
+        verdict = classify(payload["messages"])
+        easy, hard = settings.auto["easy"], settings.auto["hard"]
+        chosen, other = (hard, easy) if verdict.hard else (easy, hard)
+        if not settings.routes[chosen]:  # no API key for any of its models
+            chosen = other
+        payload["model"] = call.route = chosen
+        call.route_reason = verdict.reason
+
+    def saved_by_route(call: Call):
+        """How much cheaper was the easy route? An estimate: the strong model might have
+        used more or fewer tokens for the same question."""
+        if call.route is None or call.cost_usd is None or call.route != settings.auto["easy"]:
+            return None
+        strong = settings.routes[settings.auto["hard"]]
+        if not strong:
+            return None
+        strong_cost = price(strong[0].name, call)
+        return None if strong_cost is None else strong_cost - call.cost_usd
+
+    def price(model: str, call: Call):
+        today = datetime.now(timezone.utc).date()
+        return cost_of(
+            settings.prices.get(model, []), today, call.input_tokens, call.output_tokens
+        )
 
     async def find_saved(key: str, call: Call) -> JSONResponse | None:
         """Check 3: look for the same question in the cache."""
@@ -225,10 +259,8 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         call.answered_by = result.target.name
         call.attempts = len(result.attempts)
         call.input_tokens, call.output_tokens = count_tokens(result.body)
-        call.cost_usd = cost_of(
-            settings.prices.get(result.target.name, []),
-            datetime.now(timezone.utc).date(), call.input_tokens, call.output_tokens,
-        )
+        call.cost_usd = price(result.target.name, call)
+        call.route_saved_usd = saved_by_route(call)
 
         if key and may_save(result.status, result.body):
             try:
@@ -250,6 +282,9 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             "x-sentinel-latency-ms": str(call.latency_ms),
             "x-sentinel-cache": cache,
         }
+        if call.route:
+            headers["x-sentinel-route"] = call.route
+            headers["x-sentinel-route-reason"] = call.route_reason
         if call.cost_usd is not None:
             headers["x-sentinel-cost-usd"] = f"{call.cost_usd:.8f}"
         return JSONResponse(body, status_code=status, headers=headers)

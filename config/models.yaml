@@ -24,6 +24,10 @@ models:
     - {provider: groq,   model: openai/gpt-oss-120b}
     - {provider: gemini, model: gemini-3.8-flash}
 
+# "auto": Sentinel looks at the question and chooses one of the names above.
+# The rules are in sentinel/classify.py.
+auto: {easy: fast, hard: smart}
+
 # Paid-plan prices in US dollars per 1 million tokens, checked on 2026-12-23.
 # The free plans cost nothing; Sentinel records what each call WOULD cost on the paid plan.
 # When a price changes, add a new line with its start date and keep the old one.

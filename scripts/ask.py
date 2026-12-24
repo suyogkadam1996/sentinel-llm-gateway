@@ -3,6 +3,8 @@
     python scripts/ask.py "What is an API?"
     python scripts/ask.py --model smart "Explain caching with an example"
 
+Without --model it uses "auto": Sentinel chooses a cheap or a strong AI by itself.
+
 It uses OpenAI's normal library. The only unusual line is base_url, which points to
 Sentinel instead of OpenAI. That one line is all an app needs to change.
 """
@@ -15,7 +17,7 @@ import openai
 
 parser = argparse.ArgumentParser(description="Ask Sentinel one question.")
 parser.add_argument("question")
-parser.add_argument("--model", default="fast", help="fast or smart")
+parser.add_argument("--model", default="auto", help="auto, fast or smart")
 parser.add_argument("--fresh", action="store_true", help="don't use a saved answer")
 args = parser.parse_args()
 
@@ -46,6 +48,8 @@ answer = raw.parse()
 print(f"\n{answer.choices[0].message.content}\n")
 from_cache = raw.headers["x-sentinel-cache"] == "hit"
 print(f"[answered by]  {raw.headers['x-sentinel-answered-by']}{' (saved answer)' if from_cache else ''}")
+if "x-sentinel-route" in raw.headers:
+    print(f"[auto chose]   {raw.headers['x-sentinel-route']} ({raw.headers['x-sentinel-route-reason']})")
 print(f"[cache]        {raw.headers['x-sentinel-cache']}")
 print(f"[attempts]     {raw.headers['x-sentinel-attempts']}")
 print(f"[time]         {raw.headers['x-sentinel-latency-ms']} ms")

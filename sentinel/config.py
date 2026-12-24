@@ -37,6 +37,7 @@ class Settings:
     timeout_seconds: float = 20.0    # stop waiting for a silent provider after this
     cooldown_seconds: float = 60.0   # how long to skip a provider that just failed
     prices: dict[str, list[Price]] = field(default_factory=dict)  # model name -> its prices
+    auto: dict[str, str] = field(default_factory=dict)  # {"easy": "fast", "hard": "smart"}
 
 
 def load_settings(path: Path = DEFAULT_CONFIG, env=os.environ) -> Settings:
@@ -77,6 +78,7 @@ def load_settings(path: Path = DEFAULT_CONFIG, env=os.environ) -> Settings:
     return Settings(
         routes=routes,
         prices=prices,
+        auto=raw.get("auto", {}),
         timeout_seconds=float(env.get("SENTINEL_TIMEOUT_SECONDS", 20)),
         cooldown_seconds=float(env.get("SENTINEL_COOLDOWN_SECONDS", 60)),
     )

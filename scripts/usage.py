@@ -32,3 +32,8 @@ if saved:
 unknown = sum(r["unknown_cost"] for r in rows)
 if unknown:
     print(f"Note: the cost of {unknown} answered call(s) is unknown (no price or token count).")
+
+auto, fast = sum(r["auto_calls"] for r in rows), sum(r["auto_fast"] for r in rows)
+if auto:
+    print(f"Auto sent {fast} of {auto} questions to the cheap model and saved about "
+          f"${sum(r['route_saved_usd'] for r in rows):.6f} (estimate).")

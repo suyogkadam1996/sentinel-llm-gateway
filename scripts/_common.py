@@ -8,7 +8,8 @@ from pathlib import Path
 import psycopg
 
 # Lets "python scripts/apps.py" find the sentinel folder next door.
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+PROJECT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT))
 
 from sentinel.store import Store  # noqa: E402
 

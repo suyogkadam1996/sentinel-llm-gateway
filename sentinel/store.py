@@ -55,7 +55,10 @@ class Call:
     output_tokens: int | None = None
     cost_usd: Decimal | None = None
     latency_ms: int = 0
-    saved_usd: Decimal | None = None
+    saved_usd: Decimal | None = None        # by the cache
+    route: str | None = None                # for "auto": the name that was chosen
+    route_reason: str | None = None
+    route_saved_usd: Decimal | None = None  # by "auto" (an estimate)
 
 
 def hash_key(key: str) -> str:
@@ -109,10 +112,11 @@ class Store:
             await conn.execute(
                 """INSERT INTO calls (request_id, app_id, alias, status, outcome, answered_by,
                                       attempts, input_tokens, output_tokens, cost_usd, latency_ms,
-                                      saved_usd)
+                                      saved_usd, route, route_reason, route_saved_usd)
                    VALUES (%(request_id)s, %(app_id)s, %(alias)s, %(status)s, %(outcome)s,
                            %(answered_by)s, %(attempts)s, %(input_tokens)s, %(output_tokens)s,
-                           %(cost_usd)s, %(latency_ms)s, %(saved_usd)s)""",
+                           %(cost_usd)s, %(latency_ms)s, %(saved_usd)s,
+                           %(route)s, %(route_reason)s, %(route_saved_usd)s)""",
                 vars(call),
             )
 
@@ -197,7 +201,10 @@ class Store:
                            coalesce(sum(c.input_tokens), 0)                           AS tokens_in,
                            coalesce(sum(c.output_tokens), 0)                          AS tokens_out,
                            coalesce(sum(c.cost_usd), 0)                               AS cost_usd,
-                           coalesce(sum(c.saved_usd), 0)                              AS saved_usd
+                           coalesce(sum(c.saved_usd), 0)                              AS saved_usd,
+                           count(*) FILTER (WHERE c.route IS NOT NULL)                AS auto_calls,
+                           count(*) FILTER (WHERE c.route = 'fast')                   AS auto_fast,
+                           coalesce(sum(c.route_saved_usd), 0)                        AS route_saved_usd
                       FROM apps a LEFT JOIN calls c ON c.app_id = a.id {period}
                      GROUP BY a.id ORDER BY sum(c.cost_usd) DESC NULLS LAST, a.name"""
             )

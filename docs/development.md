@@ -19,6 +19,7 @@ export SENTINEL_API_KEY=...                               # the key from the lin
 python -m uvicorn sentinel.main:create_app --factory      # start Sentinel on port 8000
 python scripts/ask.py "What is an API?"                   # ask, from a second terminal
 python scripts/usage.py                                   # calls and cost per app, today
+python scripts/eval_routing.py                            # how well "auto" chooses (no AI calls)
 python -m pytest                                          # tests (need PostgreSQL, no AI keys)
 ```
 
@@ -41,6 +42,8 @@ GROQ_API_KEY=wrong python -m uvicorn sentinel.main:create_app --factory
 
 Every answer carries `x-sentinel-answered-by`, `x-sentinel-attempts`, `x-sentinel-latency-ms`
 and `x-sentinel-request-id` headers, plus `x-sentinel-cost-usd` when the cost is known.
+
+For `auto` requests, `x-sentinel-route` and `x-sentinel-route-reason` show the choice and why.
 
 `x-sentinel-cache` is `hit` (saved answer), `miss` (new answer) or `off` (not allowed for this
 request). Send `x-sentinel-cache: skip` to get a new answer.
