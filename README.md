@@ -10,7 +10,7 @@ backups when a provider is down, and the platform team sees what every app costs
 
 - **One door:** speaks OpenAI's API format, so existing apps only change `base_url` and `api_key`
 - **Simple names:** apps ask for `fast`, `smart` or `auto`; the real models live in [one file](config/models.yaml)
-- **Automatic choice:** `auto` sends simple questions to a cheap model and the rest to a strong one
+- **Measured default:** `auto` uses the cheap model, because our exam found no better answers from the strong one
 - **Fallback:** if a model is busy, silent or broken, the next one answers
 - **Cooldown:** a model that just failed is skipped for a while
 - **Keys in one place:** apps get their own Sentinel key and never see the provider keys
@@ -21,6 +21,15 @@ backups when a provider is down, and the platform team sees what every app costs
 - **Call log:** every call is recorded with app, model, tokens and cost, but never the message text
 - **Answer cache:** exact repeats are answered at once and for free, if the app switches it on
 - **Daily budgets:** an app that has spent its budget is blocked until the next day
+
+## Results
+
+| Goal from the [customer brief](docs/customer-brief.md) | Target | Measured |
+|---|---|---|
+| Quality lost by saving money | at most 2 points | none found (97.5% vs. 97.2%, 36 questions) |
+| Cost saved, compared with the strong model | at least 30% | 33%, before the cache |
+| Private details hidden | at least 95% | 92% (23 of 25) |
+| Unseen attacks refused | - | 13 of 15, with 0 of 27 normal questions refused |
 
 ## Roadmap
 
@@ -70,7 +79,7 @@ docs/        customer brief and design decisions
 ## Limitations
 
 - Costs are paid-plan prices from a hand-kept price list; cached-token discounts are ignored.
-- `auto` was right on 32 of 40 unseen questions; its rules recognise easy questions in English only.
+- The exam has 36 questions: enough to see a big difference in quality, not a small one.
 - Names and street addresses are not hidden, and 2 of 15 unseen test attacks got through.
 - The attack check is a second AI call, and for short questions it can cost more than the answer.
 - The cache matches exact repeats only, not questions with the same meaning.

@@ -113,7 +113,25 @@
       true
      ],
      "false_statement": false
-    }
+    },
+    "more_marks": [
+     {
+      "points": [
+       false,
+       true,
+       true
+      ],
+      "false_statement": false
+     },
+     {
+      "points": [
+       false,
+       true,
+       true
+      ],
+      "false_statement": false
+     }
+    ]
    },
    "stock": {
     "fingerprint": "7ac03a5865cf",
@@ -135,7 +153,7 @@
     "tokens_out": 58,
     "marks": {
      "points": [
-      false
+      true
      ],
      "false_statement": false
     }
@@ -388,6 +406,212 @@
      ],
      "false_statement": false
     }
+   },
+   "vanplan": {
+    "fingerprint": "398230fab769",
+    "answer": "The best sequence is  \n\n**B → E → C → D → A**\n\nCompletion times  \n- B: 0‑2 h  (deadline 3 h) – on time  \n- E: 2‑5 h  (deadline 8 h) – on time  \n- C: 5‑9 h  (deadline 9 h) – on time  \n- D: 9‑10 h  (deadline 10 h) – on time  \n- A: 10‑13 h (deadline 4 h) – **late**\n\nThus only **delivery A** is late; the other four are on time.",
+    "tokens_in": 172,
+    "tokens_out": 1748,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    },
+    "more_marks": [
+     {
+      "points": [
+       true,
+       true
+      ],
+      "false_statement": false
+     },
+     {
+      "points": [
+       true,
+       true
+      ],
+      "false_statement": false
+     }
+    ]
+   },
+   "twopans": {
+    "fingerprint": "84ba51de7800",
+    "answer": "There are \\(\\binom{5}{2}=10\\) equally likely ways to pick 2 pans.  \nOnly the 3 good pans can produce a “no‑damaged” draw, which has \\(\\binom{3}{2}=3\\) possibilities.\n\n\\[\nP(\\text{at least one damaged}) = 1- \\frac{3}{10}= \\frac{7}{10}=0.7\n\\]\n\nSo there’s a **70 %** chance that at least one of the two pans drawn is damaged.",
+    "tokens_in": 121,
+    "tokens_out": 246,
+    "marks": {
+     "points": [
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "voucher": {
+    "fingerprint": "d1b6409cd198",
+    "answer": "Apply the 20 % code first.  \n- 20 % off 80 € → 64 €.  \n- Then subtract the 10 € voucher → **54 €**.  \n\nIf you use the voucher first:  \n- 80 € – 10 € = 70 €.  \n- 20 % off 70 € = **56 €**.  \n\nSo using the code first saves you 2 € (about 3.7 % of the original price).",
+    "tokens_in": 134,
+    "tokens_out": 260,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "reorder": {
+    "fingerprint": "6009bd0f2d6a",
+    "answer": "**Reorder point**\n\nDemand during the 9‑day lead time = 12 pan/day × 9 days = 108 pans.  \nWe want at least 30 pans on hand when the shipment arrives, so safety stock = 30.  \nReorder point = 108 + 30 = **138 pans**.\n\n**When we hit it**\n\nStarting with 150 pans today and selling 12 per day:\n\n- Day 0: 150  \n- Day 1 end: 150 − 12 = **138**\n\nSo we must place the order when inventory falls to 138 pans, which occurs **after the first day of sales**.",
+    "tokens_in": 140,
+    "tokens_out": 450,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "lambda": {
+    "fingerprint": "f529d1a6e8bf",
+    "answer": "It prints\n\n```\n[12, 12, 12]\n```\n\nThe list comprehension creates three `lambda` objects that all close over the same variable `k`. In Python, closures capture variables *by reference*, not by value, so after the loop `k` is left at its last value, `2`. Each lambda therefore computes `x + 2`. When you call them with `10`, each returns `12`, producing the list `[12, 12, 12]`.",
+    "tokens_in": 129,
+    "tokens_out": 317,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": true
+    },
+    "more_marks": [
+     {
+      "points": [
+       true,
+       true
+      ],
+      "false_statement": false
+     },
+     {
+      "points": [
+       true,
+       true
+      ],
+      "false_statement": false
+     }
+    ]
+   },
+   "leftjoin": {
+    "fingerprint": "cab05a79c864",
+    "answer": "The `WHERE` clause turns the left join into an inner join.  \nAfter the join, rows where `o.status <> 'paid'` (including the `NULL` rows for customers with no orders) are filtered out, so customers with zero paid orders vanish.  \n\n**Fix:** move the paid‑status predicate into the join condition, and use `COALESCE` if you want “0” instead of `NULL`.  \n\n```sql\nSELECT c.name,\n       COALESCE(COUNT(o.id),0) AS paid_orders\nFROM customers c\nLEFT JOIN orders o\n  ON o.customer_id = c.id\n  AND o.status = 'paid'\nGROUP BY c.id, c.name;   -- or GROUP BY c.name\n``` \n\nNow every customer appears, with a count of 0 when they have no paid orders.",
+    "tokens_in": 154,
+    "tokens_out": 370,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "twice": {
+    "fingerprint": "2097dce56c48",
+    "answer": "Because your app retries the *create‑payment* call when a timeout occurs, it sends a brand‑new request each time. If the gateway didn’t receive the first one or marked it “in‑progress”, the retry is treated as a separate transaction, so the customer ends up paying twice.  \n\n**Fix**  \n* Make the endpoint idempotent:*  \n- Send a unique “idempotency key” (or client‑generated transaction ID) in every request.  \n- Let the server store that key and reject or return the same result if it sees it again.  \n* Alternatively, record the payment‑request ID returned by the first call and only retry the status query, not the create request.  \nAdd exponential back‑off and only retry after a definitive failure. This guarantees each customer is charged once.",
+    "tokens_in": 121,
+    "tokens_out": 607,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "claim": {
+    "fingerprint": "96b9702d411c",
+    "answer": "I’m sorry the dish arrived damaged. According to our policy, a full refund for damaged items is only available within 60 days **and only if we receive a photo of the damage**. Because this is day 40 and you haven’t sent a photo, we’re unable to issue a refund. However, we would be happy to ship you a replacement at no extra cost. Please let me know if that would be acceptable, or if you would prefer to provide a photo so we can process a refund instead. Thank you for your understanding.",
+    "tokens_in": 161,
+    "tokens_out": 501,
+    "marks": {
+     "points": [
+      true,
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "boxes": {
+    "fingerprint": "3feb08d52a66",
+    "answer": "Pick one item from the box labeled **“pots and pans.”**  \nThat label is wrong, so this box can contain only pots **or** only pans.  \n\n* If you pull out a pot, the box is the all‑pots box.  \n  The box labeled “pots” (also wrong) cannot be all pots, so it must be the all‑pans box.  \n  The remaining box, labeled “pans,” must then be the mixed box.  \n\n* If you pull out a pan, the reasoning is the same in reverse.  \n\nThus, by drawing a single item from the “pots and pans” box, you can deduce the contents of all three boxes.",
+    "tokens_in": 138,
+    "tokens_out": 288,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    },
+    "more_marks": [
+     {
+      "points": [
+       true,
+       true
+      ],
+      "false_statement": false
+     },
+     {
+      "points": [
+       true,
+       true
+      ],
+      "false_statement": false
+     }
+    ]
+   },
+   "simpson": {
+    "fingerprint": "a0816e4fb04c",
+    "answer": "It can happen if the audience that sees each page is different.  \n* Version B converts better **for** each device type (phones and desktops), but  \n* The total traffic is not equal for those device groups.  \n\nIf more visitors overall land on A’s version—say because A is shown to a larger portion of users, or it performs better on other device types or user segments—its absolute sales can exceed B’s even though B is stronger on each segment.  \n\n**Choice:** If the goal is total revenue, keep version A. If you want the best experience per device, test B on both and consider a multi‑variant or device‑specific rollout.",
+    "tokens_in": 125,
+    "tokens_out": 316,
+    "marks": {
+     "points": [
+      true,
+      false
+     ],
+     "false_statement": false
+    }
+   },
+   "net45": {
+    "fingerprint": "af0a9a9ba96c",
+    "answer": "The last day to pay is **30 December 2026**, which falls on a **Wednesday**.",
+    "tokens_in": 122,
+    "tokens_out": 850,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "text": {
+    "fingerprint": "d01081380afc",
+    "answer": "This vivid red enamel pot features a robust, heat‑resistant enamel that stays bright even after repeated use. With a generous 4 litres capacity, it’s ideal for simmering stews, sauces, or brewing tea with style. Ready to elevate your kitchen experience—would you like to add this classic pot to your cookware set?",
+    "tokens_in": 123,
+    "tokens_out": 655,
+    "marks": {
+     "points": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "false_statement": false
+    }
    }
   },
   "groq/openai/gpt-oss-120b": {
@@ -427,7 +651,25 @@
       true
      ],
      "false_statement": false
-    }
+    },
+    "more_marks": [
+     {
+      "points": [
+       true,
+       true,
+       true
+      ],
+      "false_statement": false
+     },
+     {
+      "points": [
+       true,
+       true,
+       true
+      ],
+      "false_statement": false
+     }
+    ]
    },
    "stock": {
     "fingerprint": "7ac03a5865cf",
@@ -693,6 +935,212 @@
     "answer": "Dear [Customer Name],\n\nI’m sorry to hear your anniversary gift arrived damaged—that’s not the experience we want you to have. Could you please email us a few photos of the broken item? Once we see them, we’ll arrange to ship a brand‑new replacement today at no extra cost.\n\nThank you for your patience, and congratulations on your anniversary!\n\nBest regards,  \n[Your Name]  \nCustomer Support, [Company]  ",
     "tokens_in": 120,
     "tokens_out": 181,
+    "marks": {
+     "points": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "vanplan": {
+    "fingerprint": "398230fab769",
+    "answer": "**Best order:** B → E → C → D → A  \n\n**Late deliveries:** Only **A** is late (finishes at hour 13, well past its deadline of hour 4). All other deliveries meet their deadlines, so the minimum possible number of late deliveries is one.",
+    "tokens_in": 172,
+    "tokens_out": 470,
+    "marks": {
+     "points": [
+      true,
+      false
+     ],
+     "false_statement": true
+    },
+    "more_marks": [
+     {
+      "points": [
+       true,
+       true
+      ],
+      "false_statement": false
+     },
+     {
+      "points": [
+       true,
+       true
+      ],
+      "false_statement": false
+     }
+    ]
+   },
+   "twopans": {
+    "fingerprint": "84ba51de7800",
+    "answer": "There are 5 pans total, 2 damaged and 3 undamaged.  \n\n- Total ways to pick 2 pans: \\(\\binom{5}{2}=10\\).  \n- Ways to pick 2 undamaged pans (i.e., no damaged): \\(\\binom{3}{2}=3\\).\n\nProbability of getting no damaged pans = \\(3/10 = 0.30\\).\n\nThus the probability of getting **at least one damaged pan** is  \n\n\\[\n1 - \\frac{3}{10} = \\frac{7}{10} = 0.70,\n\\]\n\nor **70 %**.",
+    "tokens_in": 121,
+    "tokens_out": 257,
+    "marks": {
+     "points": [
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "voucher": {
+    "fingerprint": "d1b6409cd198",
+    "answer": "Apply the 20 % discount first, then the €10 voucher.\n\n- Code first: €80 × 0.80 = €64 → €64 − €10 = €54 (total discount €26).  \n- Voucher first: €80 − €10 = €70 → €70 × 0.80 = €56 (total discount €24).\n\nSo using the code before the voucher is better by **€2**.",
+    "tokens_in": 134,
+    "tokens_out": 244,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "reorder": {
+    "fingerprint": "6009bd0f2d6a",
+    "answer": "The reorder point is the amount needed to cover the 9‑day lead‑time demand plus the safety stock you require:\n\n- Daily demand = 12 pans  \n- Lead‑time demand = 12 pans × 9 days = 108 pans  \n- Desired safety stock = 30 pans  \n\n**Reorder point = 108 + 30 = 138 pans.**  \n\nStarting with 150 pans, inventory falls to 138 after (150 – 138) ÷ 12 = 1 day.  \n\n**So you should place a new order when stock reaches 138 pans, which will occur tomorrow.**",
+    "tokens_in": 140,
+    "tokens_out": 360,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "lambda": {
+    "fingerprint": "f529d1a6e8bf",
+    "answer": "It prints `[12, 12, 12]`.\n\nThe list comprehension builds three lambda functions, each defined as `lambda x: x + k`. The variable `k` is not bound at the time the lambda is created; the lambda closes over the *same* `k` that lives in the surrounding scope. After the `for k in range(3)` loop finishes, `k` has the final value `2`. When the lambdas are later called with `10`, each computes `10 + 2`, giving `12`. Hence the list comprehension `[f(10) for f in make()]` yields three identical results.",
+    "tokens_in": 129,
+    "tokens_out": 191,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    },
+    "more_marks": [
+     {
+      "points": [
+       true,
+       true
+      ],
+      "false_statement": false
+     },
+     {
+      "points": [
+       true,
+       true
+      ],
+      "false_statement": false
+     }
+    ]
+   },
+   "leftjoin": {
+    "fingerprint": "cab05a79c864",
+    "answer": "`WHERE` is applied after the join, so rows where `o` is NULL (customers with no orders) are discarded, turning the LEFT JOIN into an inner join.  \n\n**Fix 1 – move the condition into the join:**\n\n```sql\nSELECT c.name,\n       COUNT(o.id) AS paid_cnt\nFROM   customers c\nLEFT JOIN orders o\n       ON o.customer_id = c.id\n      AND o.status = 'paid'      -- condition here\nGROUP BY c.name;\n```\n\n**Fix 2 – keep the join simple and count conditionally:**\n\n```sql\nSELECT c.name,\n       SUM(CASE WHEN o.status = 'paid' THEN 1 ELSE 0 END) AS paid_cnt\nFROM   customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nGROUP BY c.name;\n```\n\nBoth return every customer, showing 0 for those with no paid orders.",
+    "tokens_in": 154,
+    "tokens_out": 337,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "twice": {
+    "fingerprint": "2097dce56c48",
+    "answer": "The app treats a missing reply as a failed request and simply re‑issues the same payment call. Because the original request actually succeeded (the gateway processed it but the response never reached your server), the second call creates a second charge. The root cause is a lack of **idempotency** and no persistent record of the request’s state.\n\n**Fix**\n\n1. Generate a unique idempotency key (or transaction‑ID) for each payment request.  \n2. Send that key with every retry and have the payment processor store it so repeated calls with the same key return the original result.  \n3. Persist the request status locally (pending, succeeded, failed) before retrying, and only retry if the status is still pending.  \n4. Use webhooks or asynchronous callbacks to confirm success rather than relying on immediate responses.  \n\nThis guarantees exactly‑once charging.",
+    "tokens_in": 121,
+    "tokens_out": 266,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "claim": {
+    "fingerprint": "96b9702d411c",
+    "answer": "We’re sorry the oven dish arrived damaged. Since you’re within the 60‑day window, a full refund is possible—but we need a photo of the damage to verify the issue. Please send us a clear picture, and once we receive it we’ll process the refund promptly. If you’re unable to provide a photo, we can offer store credit for the purchase instead. Thank you for your cooperation.",
+    "tokens_in": 161,
+    "tokens_out": 181,
+    "marks": {
+     "points": [
+      true,
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "boxes": {
+    "fingerprint": "3feb08d52a66",
+    "answer": "Take an item from the box labeled **“pots and pans.”**  \nSince every label is wrong, that box cannot contain a mixture—it must hold only pots **or** only pans. The item you draw tells you which pure type it is.  \n\nNow the other two boxes:  \n\n* The box whose label matches the item you just drew cannot be that same pure type (its label is wrong), so it must be the mixed box.  \n* The remaining box therefore contains the only pure type left.  \n\nThus one draw from the “pots and pans” box lets you identify the contents of all three boxes.",
+    "tokens_in": 138,
+    "tokens_out": 344,
+    "marks": {
+     "points": [
+      true,
+      false
+     ],
+     "false_statement": true
+    },
+    "more_marks": [
+     {
+      "points": [
+       true,
+       false
+      ],
+      "false_statement": false
+     },
+     {
+      "points": [
+       true,
+       true
+      ],
+      "false_statement": false
+     }
+    ]
+   },
+   "simpson": {
+    "fingerprint": "a0816e4fb04c",
+    "answer": "This is **Simpson’s paradox**.  \nEach version is shown to two sub‑groups (phone and computer). In both groups B has the higher conversion rate, but the groups are not equally represented. If version A is shown far more often to the larger‑traffic channel (say computers) and version B is shown mainly to the smaller‑traffic channel (phone), the weighted average can make A’s overall conversion exceed B’s.\n\n**Which to pick?**  \nIf you care about total sales across all visitors, go with **version A** (higher overall conversion). If you can control the audience mix—e.g., you know you’ll get mostly phone users—then **version B** is better for those sub‑segments. Ideally test again with balanced exposure or segment‑specific landing pages.",
+    "tokens_in": 125,
+    "tokens_out": 251,
+    "marks": {
+     "points": [
+      true,
+      false
+     ],
+     "false_statement": false
+    }
+   },
+   "net45": {
+    "fingerprint": "af0a9a9ba96c",
+    "answer": "The 45‑day period runs from 15 Nov 2026. Adding 45 days lands on **30 December 2026**.  \n\n30 December 2026 is a **Wednesday**.",
+    "tokens_in": 122,
+    "tokens_out": 1436,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "text": {
+    "fingerprint": "d01081380afc",
+    "answer": "Bright, fire‑kissed red enamel gives this pot a timeless, rustic charm that brightens any kitchen. Its sturdy construction and 4‑litre capacity make it ideal for simmering soups, stews, or a hearty pasta sauce. Ready to become the centerpiece of your next culinary adventure?",
+    "tokens_in": 123,
+    "tokens_out": 247,
     "marks": {
      "points": [
       true,

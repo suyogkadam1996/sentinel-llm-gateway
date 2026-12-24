@@ -97,6 +97,16 @@ def test_savings_are_estimated_only_for_the_easy_route():
     assert [c.route_saved_usd for c in store.calls] == [Decimal("0.000014"), None, None]
 
 
+def test_auto_with_one_choice_skips_the_rules_and_still_shows_savings():
+    store = FakeStore()
+    settings = replace(AUTO, auto={"easy": "fast", "hard": "fast"})
+    response = ask(FakeInternet(groq=ok()), HARD, settings, store)
+    assert response.headers["x-sentinel-route"] == "fast"
+    assert response.headers["x-sentinel-route-reason"] == "default"
+    assert "easy or hard?" not in [s["name"] for s in store.calls[0].steps]
+    assert store.calls[0].route_saved_usd == Decimal("0.000014")
+
+
 def test_auto_uses_the_other_route_when_one_has_no_key():
     settings = replace(AUTO, routes={"fast": [GROQ], "smart": []})
     assert ask(FakeInternet(groq=ok()), HARD, settings).headers["x-sentinel-route"] == "fast"

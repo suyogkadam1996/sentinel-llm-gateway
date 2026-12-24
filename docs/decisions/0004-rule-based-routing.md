@@ -1,6 +1,9 @@
 # ADR 0004: "auto" chooses a model with rules that assume "hard" when unsure
 
-**Status:** accepted · **Date:** 2026-12-24
+**Status:** switched off by [ADR 0007](0007-quality-scores.md) · **Date:** 2026-12-24
+
+> The rules work as described, but our exam showed no better answers from the strong model on the
+> questions they call hard. `auto` now sends everything to the cheap model.
 
 ## Context
 

@@ -24,9 +24,13 @@ models:
     - {provider: groq,   model: openai/gpt-oss-120b}
     - {provider: gemini, model: gemini-3.8-flash}
 
-# "auto": Sentinel looks at the question and chooses one of the names above.
-# The rules are in sentinel/classify.py.
-auto: {easy: fast, hard: smart}
+# "auto" is the default for apps that don't want to choose.
+#   easy, hard   which name answers questions that look easy or hard (rules: sentinel/classify.py)
+# Both are "fast": in our exam the strong model was not better on hard questions, only more
+# expensive (docs/decisions/0007). Set hard to "smart" to split questions again.
+auto: {easy: fast, hard: fast}
+# The two names our exam compares, and the price "auto" is compared with.
+compare: {cheap: fast, strong: smart}
 
 # An AI that checks new messages for attacks, using the policy in sentinel/attacks.py.
 #   mode: block   refuse attacks

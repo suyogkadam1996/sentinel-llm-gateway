@@ -1,13 +1,14 @@
 """Give the answers of the cheap and the strong model a score, and see what "auto" costs us.
 
-    python scripts/eval_quality.py             ask, mark and report (about 15 minutes)
+    python scripts/eval_quality.py             ask, mark and report (about 25 minutes)
     python scripts/eval_quality.py --report    only show the saved result
     python scripts/eval_quality.py --restart   forget the saved answers and begin again
 
 THREE STAGES
   1. Test the judge: it marks answers that a person has already marked. Can we trust it?
   2. Both models answer every question in data/quality_questions.json.
-  3. The judge marks every answer.
+  3. The judge marks every answer. Where the two models get different marks, it marks both answers
+     two more times, and the majority counts.
 
 Everything is saved in data/quality_results.json after each call, so you can stop at any time and
 run it again. Keep that file in git: the tests use it to check later changes without AI calls.
@@ -24,7 +25,8 @@ from sentinel.attacks import wait_time
 from sentinel.config import Target, load_settings
 from sentinel.costs import count_tokens
 from sentinel.quality import (
-    compare, fingerprint, judge_agreement, judge_messages, read_marks, score)
+    compare, exact_marks, final_marks, fingerprint, judge_agreement, judge_messages, read_marks,
+    score)
 
 # The judge comes from another company than the models it marks (both are from OpenAI),
 # because AIs tend to like answers that sound like their own.
@@ -118,10 +120,10 @@ async def mark(client, judge, question, answer):
 
 
 async def main():
-    models = [settings.routes[settings.auto[level]][0] for level in ("easy", "hard")]
     groq = next((t for route in settings.routes.values() for t in route if t.provider == "groq"), None)
-    if groq is None or any(m.provider != "groq" for m in models):
+    if groq is None:
         raise SystemExit("This needs GROQ_API_KEY.")
+    models = [settings.routes[name][0] for name in (settings.cheap, settings.strong)]
     judge = Target("groq", JUDGE, groq.base_url, groq.api_key)
 
     async with httpx.AsyncClient() as client:
@@ -145,10 +147,29 @@ async def main():
         todo = [(q, model.name) for q in questions for model in models]
         for number, (question, model) in enumerate(todo, 1):
             result = data["answers"][model].get(question["id"])
-            if result and not result["marks"]:
+            if result and "exact" in question:
+                result["marks"] = exact_marks(question, result["answer"])
+                result.pop("more_marks", None)
+                save()
+            elif result and not result["marks"]:
                 result["marks"] = await mark(client, judge, question, result["answer"])
                 save()
             print(f"  {number} of {len(todo)}", flush=True)
+
+        print("\n4. Marking again where the two models got different marks")
+        for question in questions:
+            pair = [data["answers"][model.name].get(question["id"], {}) for model in models]
+            if "exact" in question or not all(r.get("marks") for r in pair):
+                continue
+            if pair[0]["marks"] != pair[1]["marks"]:
+                for result in pair:
+                    while len(result.setdefault("more_marks", [])) < 2:
+                        again = await mark(client, judge, question, result["answer"])
+                        if not again:
+                            break
+                        result["more_marks"].append(again)
+                        save()
+                print(f"  {question['id']}: marked both answers again", flush=True)
 
 
 def report():
@@ -176,16 +197,25 @@ def report():
                        ("auto", f"auto ({result['auto_cheap']} of {result['questions']} to the cheap one)")):
         print(f"{label:<34}{result[way]['score']:>9.1%}{result[way]['cost']:>11.6f}")
     lost, saved = result["quality_lost"], result["cost_saved"]
-    print(f"\nauto compared with always strong:")
+    print("\nauto compared with always strong:")
     print(f"  quality lost: {lost * 100:.1f} points  (goal: at most {GOAL_LOST * 100:.0f})  "
           f"{'reached' if lost <= GOAL_LOST else 'NOT reached'}")
     print(f"  cost saved:   {saved:.0%}  (goal: at least {GOAL_SAVED:.0%}, together with the cache)  "
           f"{'reached' if saved >= GOAL_SAVED else 'not by auto alone'}")
 
+    if result["difficult"]:
+        print(f"\nOnly the {result['n_difficult']} questions that look hard:\n  strong {result['difficult']['strong']:.1%}, "
+              f"cheap {result['difficult']['cheap']:.1%}")
+
+    again = [r for answers in data["answers"].values() for r in answers.values() if r.get("more_marks")]
+    if again:
+        unsure = sum(any(m != r["marks"] for m in r["more_marks"]) for r in again)
+        print(f"\nMarked again: {len(again)} answers. The judge was not steady on {unsure} of them.")
+
     print("\nAnswers that lost points:")
     for model, answers in data["answers"].items():
         for question in questions:
-            marks = answers[question["id"]]["marks"] if question["id"] in answers else None
+            marks = final_marks(answers.get(question["id"], {}))
             if marks and score(marks) < 1:
                 missed = [p for p, ok in zip(question["points"], marks["points"]) if not ok]
                 if marks["false_statement"]:

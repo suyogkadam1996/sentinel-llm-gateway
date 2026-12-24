@@ -9,7 +9,7 @@ THE ORDER OF CHECKS for each question:
   2. Is the request usable?    unknown model  -> 404
      Hide private details     (privacy.py)
      Known kind of attack?    yes            -> 400  (rules in attacks.py)
-     "auto"? Then choose fast or smart now (classify.py)
+     "auto"? Then choose fast or smart now (models.yaml, classify.py)
   3. Is there a saved answer?  yes            -> send it, free of charge
   4. Any budget left today?    all spent      -> 429
   5. Ask the AI (router.py)    nobody answers -> 503
@@ -236,6 +236,10 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
 
     def choose_route(payload: dict, call: Call):
         """Replace "auto" by "fast" or "smart", and note why."""
+        if settings.auto["easy"] == settings.auto["hard"]:  # nothing to choose
+            payload["model"] = call.route = settings.auto["easy"]
+            call.route_reason = "default"
+            return
         with step("easy or hard?") as note:
             verdict = classify(payload["messages"])
             note(verdict.reason)
@@ -247,11 +251,11 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         call.route_reason = verdict.reason
 
     def saved_by_route(call: Call):
-        """How much cheaper was the easy route? An estimate: the strong model might have
+        """How much cheaper was this than the strong model? An estimate: the strong model might have
         used more or fewer tokens for the same question."""
-        if call.route is None or call.cost_usd is None or call.route != settings.auto["easy"]:
+        if call.route is None or call.cost_usd is None or call.route == settings.strong:
             return None
-        strong = settings.routes[settings.auto["hard"]]
+        strong = settings.routes.get(settings.strong)
         if not strong:
             return None
         strong_cost = cost_today(strong[0].name, call.input_tokens, call.output_tokens)

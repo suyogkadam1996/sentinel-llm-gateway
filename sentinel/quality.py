@@ -5,6 +5,11 @@ Each question has a short list of points that a good answer must contain, writte
 Another AI, the judge, ticks each point: yes or no. It also says if the answer contains a false
 statement. The score is the share of ticks.
 
+A judge is not always steady: in our first exam it marked two identical answers differently. So:
+  - What code can check, code checks ("exact" in the question file).
+  - When the two models get different marks for a question, the judge marks BOTH answers two more
+    times, and the majority counts. Both, because checking only the losing answer would be unfair.
+
 WHY POINTS AND NOT "give it 1 to 10": two teachers rarely agree on 7 or 8, but they usually
 agree on "does it say 44 tickets?".
 
@@ -13,6 +18,7 @@ This file only prepares and calculates. scripts/eval_quality.py talks to the AIs
 
 import hashlib
 import json
+import re
 
 from .classify import classify
 from .config import Settings
@@ -56,6 +62,33 @@ def read_marks(reply: str, question: dict) -> dict:
     return {"points": points, "false_statement": wrong}
 
 
+def exact_marks(question: dict, answer: str) -> dict | None:
+    """Marks without a judge, for questions with one right text. None for other questions."""
+    if "exact" not in question:
+        return None
+
+    def simple(text):  # capitals, punctuation and extra spaces don't matter
+        return " ".join(re.findall(r"\w+", text.lower()))
+
+    right = simple(question["exact"]) in simple(answer)
+    return {"points": [right] * len(question["points"]), "false_statement": False}
+
+
+def final_marks(result: dict) -> dict | None:
+    """The majority of all times this answer was marked."""
+    if not result.get("marks"):
+        return None
+    rounds = [result["marks"], *result.get("more_marks", [])]
+
+    def majority(ticks):
+        return sum(ticks) * 2 > len(ticks)
+
+    return {
+        "points": [majority(ticks) for ticks in zip(*(r["points"] for r in rounds))],
+        "false_statement": majority([r["false_statement"] for r in rounds]),
+    }
+
+
 def score(marks: dict) -> float:
     """From 0 to 1. "Contains nothing false" counts as one more point."""
     ticks = [*marks["points"], not marks["false_statement"]]
@@ -80,26 +113,32 @@ def compare(questions: list[dict], results: dict, settings: Settings, day) -> di
     only look up which one auto would have chosen. That makes changes to the rules free to test.
     None when an answer or a mark is still missing.
     """
-    cheap = settings.routes[settings.auto["easy"]][0].name
-    strong = settings.routes[settings.auto["hard"]][0].name
+    cheap = settings.routes[settings.cheap][0].name
+    strong = settings.routes[settings.strong][0].name
     totals = {way: {"score": 0.0, "cost": 0} for way in ("cheap", "strong", "auto")}
-    auto_cheap, worse = 0, []
+    auto_cheap, n_difficult, worse = 0, 0, []
+    difficult = {"cheap": 0.0, "strong": 0.0}  # only the questions that look hard
 
     for question in questions:
         found = {}
         for way, model in (("cheap", cheap), ("strong", strong)):
             result = results.get(model, {}).get(question["id"])
             if (not result or result.get("fingerprint") != fingerprint(question)
-                    or not result.get("marks")):
+                    or not final_marks(result)):
                 return None
             cost = cost_of(settings.prices.get(model, []), day,
                            result["tokens_in"], result["tokens_out"])
             if cost is None:
                 return None
-            found[way] = {"score": score(result["marks"]), "cost": cost}
+            found[way] = {"score": score(final_marks(result)), "cost": cost}
         hard = classify([{"role": "user", "content": question["question"]}]).hard
-        auto_cheap += not hard
-        found["auto"] = found["strong" if hard else "cheap"]
+        to_cheap = settings.auto["hard" if hard else "easy"] == settings.cheap
+        auto_cheap += to_cheap
+        if hard:
+            n_difficult += 1
+            for way in difficult:
+                difficult[way] += found[way]["score"]
+        found["auto"] = found["cheap" if to_cheap else "strong"]
         if found["auto"]["score"] < found["strong"]["score"]:
             worse.append(question["id"])
         for way in totals:
@@ -110,6 +149,8 @@ def compare(questions: list[dict], results: dict, settings: Settings, day) -> di
         way["score"] /= len(questions)
     return {
         **totals, "models": {"cheap": cheap, "strong": strong}, "questions": len(questions),
+        "n_difficult": n_difficult,
+        "difficult": {way: s / n_difficult for way, s in difficult.items()} if n_difficult else None,
         "auto_cheap": auto_cheap, "worse_with_auto": worse,
         "quality_lost": totals["strong"]["score"] - totals["auto"]["score"],
         "cost_saved": float(1 - totals["auto"]["cost"] / totals["strong"]["cost"]),
