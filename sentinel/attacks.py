@@ -90,14 +90,17 @@ class Detector:
         if len(pieces) > MAX_CHUNKS:
             log.warning("text too long: the detector reads only the first %d pieces", MAX_CHUNKS)
         try:
-            return max(await asyncio.gather(*(self._ask(p) for p in pieces[:MAX_CHUNKS])))
+            return max(await asyncio.gather(*(self.ask(p) for p in pieces[:MAX_CHUNKS])))
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as problem:
-            log.warning("attack detector not available (%s), skipping it for 60s",
-                        type(problem).__name__)
-            self._skip_until = self.clock() + 60
+            reason, pause = type(problem).__name__, 60.0
+            if isinstance(problem, httpx.HTTPStatusError):
+                reason = f"HTTP {problem.response.status_code}"
+                pause = wait_time(problem.response) or pause
+            log.warning("attack detector not available (%s), skipping it for %.0fs", reason, pause)
+            self._skip_until = self.clock() + pause
             return None
 
-    async def _ask(self, piece: str) -> float:
+    async def ask(self, piece: str) -> float:
         response = await self.client.post(
             f"{self.target.base_url}/chat/completions",
             json={"model": self.target.model, "messages": [{"role": "user", "content": piece}]},
@@ -109,3 +112,11 @@ class Detector:
         if not 0 <= score <= 1:
             raise ValueError("score out of range")
         return score
+
+
+def wait_time(response: httpx.Response) -> float | None:
+    """How many seconds the provider asks us to wait, if it says so."""
+    try:
+        return max(float(response.headers["retry-after"]), 1.0)
+    except (KeyError, ValueError):
+        return None

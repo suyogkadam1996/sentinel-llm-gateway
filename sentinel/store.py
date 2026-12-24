@@ -210,6 +210,8 @@ class Store:
                                                   ('budget_exceeded', 'attack_blocked'))
                                                                                       AS failed,
                            count(*) FILTER (WHERE c.outcome = 'attack_blocked')       AS attacks,
+                           count(*) FILTER (WHERE c.attack_reason LIKE 'watching:%%')
+                                                                                      AS suspicious,
                            coalesce(sum(c.hidden), 0)                                 AS hidden,
                            count(*) FILTER (WHERE c.status = 200 AND c.attempts > 1)  AS by_backup,
                            count(*) FILTER (WHERE c.status = 200 AND c.cost_usd IS NULL)

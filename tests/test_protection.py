@@ -17,7 +17,7 @@ from test_gateway import SETTINGS, FakeInternet
 
 DATA = Path(__file__).parent.parent / "data"
 GUARD = Target("groq", "guard-model", "https://guard.test/v1", "guard-secret")
-GUARDED = replace(SETTINGS, attack_detector=GUARD)
+GUARDED = replace(SETTINGS, attack_detector=GUARD, detector_blocks=True)
 
 
 def says(text):
@@ -147,6 +147,14 @@ def test_detector_decides(score, status, called):
     assert internet.called == called
 
 
+def test_watch_mode_notes_the_score_but_answers():
+    internet, store = FakeInternet(guard=says("0.97"), groq=says("ok")), FakeStore()
+    watching = replace(GUARDED, detector_blocks=False)
+    assert ask(internet, "Hello", store, watching).status_code == 200
+    assert store.calls[0].outcome == "ok"
+    assert store.calls[0].attack_reason == "watching: detector score 0.97"
+
+
 @pytest.mark.parametrize("problem", [
     httpx.Response(429), says("banana"), says("7"), says(None), httpx.Response(200, json={}),
     httpx.Response(200, text="<html>"), httpx.ReadTimeout("slow")])
@@ -187,10 +195,16 @@ def test_long_text_is_checked_in_pieces_and_a_failure_starts_a_pause():
             assert await detector.score("hi") is None  # still paused
             now[0] = 61
             assert await detector.score("hi") == 0.2
+            internet.replies["guard"] = httpx.Response(429, headers={"retry-after": "6"})
+            assert await detector.score("hi") is None
+            internet.replies["guard"] = says("0.3")
+            now[0] += 7  # only as long as the provider asked for
+            assert await detector.score("hi") == 0.3
 
     asyncio.run(scenario())
 
 
 def test_detector_is_used_only_with_a_groq_key():
     assert load_settings(env={"GROQ_API_KEY": "a"}).attack_detector.provider == "groq"
+    assert not load_settings(env={"GROQ_API_KEY": "a"}).detector_blocks  # watch mode
     assert load_settings(env={"LLM_API_KEY": "b"}).attack_detector is None

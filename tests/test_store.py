@@ -171,7 +171,8 @@ def test_protection_is_on_by_default_and_can_be_switched_off():
         await store.record(Call("1", app.id, "fast", hidden=2))
         await store.record(Call("2", app.id, "fast", status=400, outcome="attack_blocked",
                                 attack_reason="asks to ignore the rules"))
+        await store.record(Call("3", app.id, "fast", attack_reason="watching: detector score 0.9"))
         row = (await store.usage())[0]
-        assert (row["hidden"], row["attacks"], row["failed"]) == (2, 1, 0)
+        assert (row["hidden"], row["attacks"], row["failed"], row["suspicious"]) == (2, 1, 0, 1)
 
     with_store(scenario)

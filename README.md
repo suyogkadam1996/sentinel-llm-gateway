@@ -15,7 +15,7 @@ backups when a provider is down, and the platform team sees what every app costs
 - **Cooldown:** a model that just failed is skipped for a while
 - **Keys in one place:** apps get their own Sentinel key and never see the provider keys
 - **Privacy:** emails, phone, card and bank numbers are hidden from the AI and put back in the answer
-- **Attack protection:** messages that try to break the AI's rules are refused
+- **Attack protection:** known kinds of attack are refused; a detector watches for new ones
 - **Call log:** every call is recorded with app, model, tokens and cost, but never the message text
 - **Answer cache:** exact repeats are answered at once and for free, if the app switches it on
 - **Daily budgets:** an app that has spent its budget is blocked until the next day
@@ -67,7 +67,7 @@ docs/        customer brief and design decisions
 
 - Costs are paid-plan prices from a hand-kept price list; cached-token discounts are ignored.
 - `auto` was right on 32 of 40 unseen questions; its rules recognise easy questions in English only.
-- Names and street addresses are not hidden, and no attack filter catches everything.
+- Names and street addresses are not hidden, and the attack rules caught only 3 of 15 unseen attacks.
 - The cache matches exact repeats only, not questions with the same meaning.
 - Requests that arrive at the same moment can go slightly over a budget.
 - Streaming (word-by-word answers) is not supported yet.

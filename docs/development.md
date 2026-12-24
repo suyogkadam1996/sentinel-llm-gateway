@@ -21,7 +21,7 @@ python scripts/ask.py "What is an API?"                   # ask, from a second t
 python scripts/usage.py                                   # calls and cost per app, today
 python scripts/eval_routing.py                            # how well "auto" chooses (no AI calls)
 python scripts/eval_protection.py                         # how well the guardrails work (no AI calls)
-python scripts/eval_protection.py --detector              # the same with the attack detector (3 minutes)
+python scripts/eval_protection.py --guard --judge         # the same with two attack detectors (26 minutes)
 python -m pytest                                          # tests (need PostgreSQL, no AI keys)
 ```
 

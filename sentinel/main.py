@@ -12,7 +12,7 @@ THE ORDER OF CHECKS for each question:
      "auto"? Then choose fast or smart now (classify.py)
   3. Is there a saved answer?  yes            -> send it, free of charge
   4. Any budget left today?    all spent      -> 429
-     Does the detector see an attack? yes    -> 400  (attacks.py)
+     Does the detector see an attack? yes    -> 400, or only a note in "watch" mode
   5. Ask the AI (router.py)    nobody answers -> 503
   6. Save the answer if allowed, write the call log, and send the answer back
      with the private details put back in
@@ -182,7 +182,11 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             if caller.block_attacks and request.app.state.detector:
                 score = await request.app.state.detector.score(new_text(payload["messages"]))
                 if score is not None and score >= settings.block_above:
-                    refuse_attack(call, f"detector score {score:.2f}")
+                    if settings.detector_blocks:
+                        refuse_attack(call, f"detector score {score:.2f}")
+                    call.attack_reason = f"watching: detector score {score:.2f}"
+                    log.warning("%s looks like an attack (score %.2f), not refused: watch mode",
+                                call.request_id, score)
             return await ask_ai(payload, request, call, caller, key, mask)
         except Refused as problem:
             call.status, call.outcome = problem.status, problem.code

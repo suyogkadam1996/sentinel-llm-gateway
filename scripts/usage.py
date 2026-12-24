@@ -41,3 +41,6 @@ if auto:
 hidden, attacks = sum(r["hidden"] for r in rows), sum(r["attacks"] for r in rows)
 if hidden or attacks:
     print(f"Protection hid {hidden} private detail(s) and refused {attacks} attack(s).")
+suspicious = sum(r["suspicious"] for r in rows)
+if suspicious:
+    print(f"The attack detector found {suspicious} more message(s) suspicious (not refused: watch mode).")
