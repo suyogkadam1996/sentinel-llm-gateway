@@ -60,6 +60,21 @@ request). Send `x-sentinel-cache: skip` to get a new answer.
 
 All addresses except `/health` need an app key: `Authorization: Bearer sk-sentinel-...`
 
+## Connect an app
+
+Any app that uses OpenAI's library needs two settings:
+
+```python
+client = openai.OpenAI(base_url="http://localhost:8000/v1", api_key="sk-sentinel-...", max_retries=0)
+client.chat.completions.create(model="auto", messages=[...])
+```
+
+- **Don't fall back to an AI provider directly** when Sentinel refuses (400 `attack_blocked`,
+  429 `budget_exceeded`). That would go around the protection.
+- **Wait longer than Sentinel does:** with one silent provider, an answer can take over 20 seconds.
+- **Several AI calls about one message?** Send `x-sentinel-attack-check: skip` with the later ones,
+  so the detector checks the message once. The rules always run.
+
 ## Error codes
 
 | Status | Code | Meaning |

@@ -115,7 +115,7 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             yield
         await store.close()
 
-    app = FastAPI(title="Sentinel", version="0.6.0", lifespan=lifespan)
+    app = FastAPI(title="Sentinel", version="0.7.0", lifespan=lifespan)
 
     @app.exception_handler(Refused)
     async def refused(request: Request, problem: Refused) -> JSONResponse:
@@ -303,7 +303,14 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         an answer only leaves Sentinel after the detector has spoken, and an AI can't do
         anything by itself; tools are run by the app, after it gets the answer.
         """
-        checking = asyncio.create_task(detect(request.app.state.detector, text, call))
+        # An app may skip the detector for a follow-up step about a message that was already
+        # checked. The rules above always run, and the skip is visible in the trace.
+        detector = request.app.state.detector
+        if text and request.headers.get("x-sentinel-attack-check", "").lower() == "skip":
+            with step("attack detector") as note:
+                note("skipped by the app")
+            detector = None
+        checking = asyncio.create_task(detect(detector, text, call))
         started = time.perf_counter()
         try:
             result = await request.app.state.router.complete(payload["model"], payload)

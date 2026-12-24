@@ -102,7 +102,8 @@ class Router:
         return await self.client.post(
             f"{target.base_url}/chat/completions",
             # Copy the app's request, but swap the name ("fast") for the real model.
-            json={**payload, "model": target.model},
+            json={**payload, "model": target.model,
+                  "messages": clean_messages(payload["messages"], target.provider)},
             headers={"Authorization": f"Bearer {target.api_key}"},
             timeout=self.settings.timeout_seconds,
         )
@@ -117,6 +118,33 @@ class Router:
 
     def _seconds_left(self, target: Target) -> float:
         return max(0.0, self._skip_until.get(target.name, 0.0) - self.clock())
+
+
+STANDARD_FIELDS = {"role", "content", "name", "tool_calls", "tool_call_id"}
+# Gemini wants a hidden "signature" back with each tool call it made. When another provider made
+# the call there is none, and Gemini refuses the conversation. Google documents this value for
+# exactly that case.
+NO_SIGNATURE = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+
+
+def clean_messages(messages: list[dict], provider: str) -> list[dict]:
+    """Make a conversation that one provider started readable for another one.
+
+    Providers add their own extra fields to answers (Groq: "reasoning", Gemini: "extra_content"),
+    and apps send them back with the next question. Another provider may refuse unknown fields.
+    """
+    cleaned = []
+    for message in messages:
+        message = {name: value for name, value in message.items() if name in STANDARD_FIELDS}
+        if isinstance(message.get("tool_calls"), list) and message["tool_calls"]:
+            keep = {"id", "type", "function"} | ({"extra_content"} if provider == "gemini" else set())
+            calls = [{k: v for k, v in call.items() if k in keep} for call in message["tool_calls"]]
+            # For several calls at once, Gemini signs only the first one.
+            if provider == "gemini" and not any(call.get("extra_content") for call in calls):
+                calls[0]["extra_content"] = NO_SIGNATURE
+            message["tool_calls"] = calls
+        cleaned.append(message)
+    return cleaned
 
 
 def _read_json(response: httpx.Response) -> dict | None:

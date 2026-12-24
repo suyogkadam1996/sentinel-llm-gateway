@@ -27,11 +27,11 @@ AUTO = replace(
 )
 
 
-def ask(internet, question, settings=AUTO, store=None, model="auto"):
+def ask(internet, question, settings=AUTO, store=None, model="auto", headers=None):
     app = create_app(settings, store or FakeStore(), httpx.MockTransport(internet))
     with TestClient(app) as client:
         return client.post(
-            "/v1/chat/completions", headers={"Authorization": f"Bearer {APP_KEY}"},
+            "/v1/chat/completions", headers={"Authorization": f"Bearer {APP_KEY}", **(headers or {})},
             json={"model": model, "messages": [{"role": "user", "content": question}]})
 
 

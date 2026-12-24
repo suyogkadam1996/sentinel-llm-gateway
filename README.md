@@ -42,8 +42,8 @@ backups when a provider is down, and the platform team sees what every app costs
 | 5 | Guardrails: hide personal data, block prompt injection | Done |
 | 6 | Tracing | Done |
 | 7 | Quality scores, checked on every change | Done |
-| 8 | First app connected | Next |
-| 9 | Dashboard and public deployment | Planned |
+| 8 | First app connected ([SupportPilot](https://github.com/suyogkadam1996/supportpilot)) | Done |
+| 9 | Dashboard and public deployment | Next |
 
 ## Run it yourself
 

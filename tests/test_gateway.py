@@ -16,7 +16,7 @@ from fakes import APP_KEY, FakeStore
 from sentinel.config import Settings, Target, load_settings
 from sentinel.costs import Price
 from sentinel.main import create_app
-from sentinel.router import AllProvidersFailed, Router
+from sentinel.router import AllProvidersFailed, Router, clean_messages
 
 GROQ = Target("groq", "small-model", "https://groq.test/v1", "groq-secret")
 GEMINI = Target("gemini", "flash-model", "https://gemini.test/v1", "gemini-secret")
@@ -127,6 +127,23 @@ def test_all_failing_gives_a_clear_error_without_leaking_keys():
     assert "groq/small-model: http_503" in response.text
     assert int(response.headers["retry-after"]) >= 1
     assert "secret" not in response.text
+
+
+def test_conversation_can_move_from_groq_to_gemini_and_back():
+    call = {"id": "1", "type": "function", "function": {"name": "f", "arguments": "{}"}}
+    signature = {"google": {"thought_signature": "abc"}}
+    from_groq = [{"role": "assistant", "content": None, "reasoning": "hm", "tool_calls": [call, call]},
+                 {"role": "tool", "tool_call_id": "1", "content": "42"}]
+    for_gemini = clean_messages(from_groq, "gemini")
+    assert "reasoning" not in for_gemini[0]
+    first, second = for_gemini[0]["tool_calls"]
+    assert first["extra_content"]["google"]["thought_signature"] == "skip_thought_signature_validator"
+    assert "extra_content" not in second
+    assert for_gemini[1] == from_groq[1]
+
+    from_gemini = [{"role": "assistant", "tool_calls": [{**call, "extra_content": signature}]}]
+    assert clean_messages(from_gemini, "gemini") == from_gemini  # its own signature is kept
+    assert clean_messages(from_gemini, "groq")[0]["tool_calls"] == [call]
 
 
 # ---------- Cooldown ----------
