@@ -18,10 +18,14 @@ answer, and keeping private details longer than needed.
 4. **Never cached:** requests with tools (they look up live facts), errors, cut-off answers and
    answers that call a tool.
 5. **A changed routing table makes old answers unused,** because the model names are in the key.
-6. **The cache is checked before the budget.** A saved answer is free, so an app that spent its
+6. **A changed attack check makes old answers unused too.** A saved answer skips the attack detector,
+   so its question must have passed the check that is in force now. (Added on 24 December 2026,
+   after a real case: an answer saved in "watch" mode was still served once blocking was on.)
+   Answers are not saved when the detector was down or found the message suspicious.
+7. **The cache is checked before the budget.** A saved answer is free, so an app that spent its
    budget can still get it.
-7. **A broken cache never blocks an answer.** Sentinel asks the AI as if there were no cache.
-8. **PostgreSQL, not Redis.** It is already there and fast enough at this size.
+8. **A broken cache never blocks an answer.** Sentinel asks the AI as if there were no cache.
+9. **PostgreSQL, not Redis.** It is already there and fast enough at this size.
 
 ## Consequences
 

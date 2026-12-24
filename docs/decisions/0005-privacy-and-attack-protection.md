@@ -64,6 +64,8 @@ The two private details that got through were written in words ("lena at example
 - **Each new question causes a second call.** For short questions the check can cost more than the
   answer itself. The cost is recorded and counts in the budget.
 - An attack still reaches the AI and costs a normal answer, because both calls run together.
+- The detector is a "preview" model at Groq and can disappear at short notice. The warning
+  "attack detector not available" in the log is the sign to choose and measure a new one.
 - On the free plan the detector's limits are low. Above them, only the rules protect.
 - 0 of 27 false alarms does not mean there are none; it means they are probably below 1 in 9.
 - No detector catches everything. An app must still give the AI only the access that the current

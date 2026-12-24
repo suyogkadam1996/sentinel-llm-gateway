@@ -4,7 +4,7 @@ One service between your apps and the AI models. Apps change a single setting an
 backups when a provider is down, and the platform team sees what every app costs.
 
 > **Status:** in development. Fallback, app keys, cost tracking, the answer cache, automatic model choice,
-> guardrails and tracing work today; the roadmap lists what comes next.
+> guardrails, tracing and quality scores work today; the roadmap lists what comes next.
 
 ## What it does today
 
@@ -17,6 +17,7 @@ backups when a provider is down, and the platform team sees what every app costs
 - **Privacy:** emails, phone, card and bank numbers are hidden from the AI and put back in the answer
 - **Attack protection:** attempts to break the AI's rules are refused, by rules and by a second AI
 - **Tracing:** see every step of a request and how long it took
+- **Quality scores:** an AI judge marks the answers of each model against a checklist
 - **Call log:** every call is recorded with app, model, tokens and cost, but never the message text
 - **Answer cache:** exact repeats are answered at once and for free, if the app switches it on
 - **Daily budgets:** an app that has spent its budget is blocked until the next day
@@ -31,8 +32,8 @@ backups when a provider is down, and the platform team sees what every app costs
 | 4 | Cost-aware routing | Done |
 | 5 | Guardrails: hide personal data, block prompt injection | Done |
 | 6 | Tracing | Done |
-| 7 | Quality scores, checked on every change | Next |
-| 8 | First app connected | Planned |
+| 7 | Quality scores, checked on every change | Done |
+| 8 | First app connected | Next |
 | 9 | Dashboard and public deployment | Planned |
 
 ## Run it yourself
@@ -54,12 +55,12 @@ More commands: [development guide](docs/development.md).
 ```
 sentinel/    main.py (web service), router.py (fallback), classify.py (easy or hard),
              privacy.py (hide private details), attacks.py (refuse attacks),
-             tracing.py (time every step),
+             tracing.py (time every step), quality.py (score answers),
              cache.py (saved answers), costs.py (prices), store.py (database),
              config.py (settings)
 config/      models.yaml: which model answers for which name, and the price list
 db/          database tables
-data/        labelled examples for testing the automatic choice and the guardrails
+data/        labelled examples for testing the automatic choice, the guardrails and answer quality
 scripts/     ask.py, apps.py (manage apps), usage.py (cost report),
              trace.py (steps of a request)
 tests/       simulated providers, real PostgreSQL
@@ -82,4 +83,5 @@ Design decisions: [own routing core instead of LiteLLM](docs/decisions/0001-own-
 [exact answer cache](docs/decisions/0003-exact-answer-cache.md) ·
 [automatic model choice](docs/decisions/0004-rule-based-routing.md) ·
 [privacy and attack protection](docs/decisions/0005-privacy-and-attack-protection.md) ·
-[tracing](docs/decisions/0006-tracing.md) · Goals: [customer brief](docs/customer-brief.md)
+[tracing](docs/decisions/0006-tracing.md) ·
+[quality scores](docs/decisions/0007-quality-scores.md) · Goals: [customer brief](docs/customer-brief.md)

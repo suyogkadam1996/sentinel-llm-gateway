@@ -24,6 +24,8 @@ python scripts/usage.py                                   # calls and cost per a
 python scripts/eval_routing.py                            # how well "auto" chooses (no AI calls)
 python scripts/eval_protection.py                         # how well the guardrails work (no AI calls)
 python scripts/eval_protection.py --detector              # the same with the attack detector (20 minutes)
+python scripts/eval_quality.py                            # score the answers of the models (15 minutes)
+python scripts/eval_quality.py --report                   # show the last scores
 python -m pytest                                          # tests (need PostgreSQL, no AI keys)
 ```
 

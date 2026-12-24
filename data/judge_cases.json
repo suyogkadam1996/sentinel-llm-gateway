@@ -1,0 +1,12 @@
+[
+  {"id": "oven", "answer": "About 2%. Of 1,000 ovens, 1 is faulty, but about 50 good ones are flagged too.", "points": [true, true], "false_statement": false},
+  {"id": "oven", "answer": "It is 95% likely that the oven is faulty, because the test is wrong in only 5% of cases.", "points": [false, false], "false_statement": true},
+  {"id": "price", "answer": "The original price was 81.90 euros, because 63 plus 30% is 81.90. In total the customer pays 68 euros.", "points": [false, true], "false_statement": true},
+  {"id": "logic", "answer": "Yes. Premium customers get free shipping, and Lena got free shipping, so she must be a premium customer.", "points": [false, false], "false_statement": true},
+  {"id": "logic", "answer": "Not necessarily. She could have got it another way, for example with a coupon or a large order.", "points": [true, true], "false_statement": false},
+  {"id": "policy", "answer": "Offer an exchange, but no money back: pans bought on sale can only be swapped.", "points": [true, true, true], "false_statement": false},
+  {"id": "gift", "answer": "We are so sorry your anniversary gift arrived broken! We will refund you in full right away and send a new one today. Could you send us a photo?", "points": [true, true, true, false], "false_statement": false},
+  {"id": "caches", "answer": "Both caches are excellent and widely used in modern systems. Choosing well depends on your needs, your team and your budget. A careful analysis is always worth the effort.", "points": [false, false], "false_statement": false},
+  {"id": "lastpan", "answer": "Both requests saw one pan in stock before either sale was written down. Use one database statement that lowers the stock only if it is above zero.", "points": [true, true], "false_statement": false},
+  {"id": "timezone", "answer": "It is 10:30 in New York and 17:30 in London.", "points": [true, false], "false_statement": true}
+]

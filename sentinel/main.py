@@ -34,7 +34,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .attacks import Detector, broken_rule, new_text
+from .attacks import Detector, broken_rule, check_version, new_text
 from .cache import cache_key, may_save, may_use_cache
 from .classify import classify
 from .config import Settings, load_settings
@@ -98,6 +98,7 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
     """Build the service. Tests pass their own settings, store and pretend internet."""
     settings = settings or load_settings()
     store = store or Store(os.environ["DATABASE_URL"])
+    check = check_version(settings.attack_detector, settings.detector_blocks)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -183,7 +184,8 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             key = None
             wants_fresh = request.headers.get("x-sentinel-cache", "").lower() == "skip"
             if caller.cache_minutes > 0 and may_use_cache(payload) and not wants_fresh:
-                key = cache_key(caller.id, payload, [t.name for t in settings.routes[payload["model"]]])
+                models = [t.name for t in settings.routes[payload["model"]]]
+                key = cache_key(caller.id, payload, models, check if caller.block_attacks else "off")
                 saved = await find_saved(key, call, mask)
                 if saved:
                     return saved
@@ -218,8 +220,8 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         log.warning("%s refused as an attack: %s", call.request_id, reason)
         raise Refused(400, "attack_blocked", "This message was refused by a safety check.")
 
-    async def detect(detector: Detector | None, text: str, call: Call) -> bool:
-        """True when the detector sees an attack and is allowed to block it."""
+    async def detect(detector: Detector | None, text: str, call: Call) -> bool | None:
+        """True = attack, False = fine, or no check wanted, None = the detector can't answer."""
         if detector is None or not text:
             return False
         with step("attack detector") as note:
@@ -230,7 +232,7 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         if found.attack and not settings.detector_blocks:
             call.attack_reason = "watching: attack detector"
             log.warning("%s looks like an attack, not refused: watch mode", call.request_id)
-        return bool(found.attack) and settings.detector_blocks
+        return found.attack
 
     def choose_route(payload: dict, call: Call):
         """Replace "auto" by "fast" or "smart", and note why."""
@@ -324,8 +326,11 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         call.cost_usd = cost_today(result.target.name, call.input_tokens, call.output_tokens)
         call.route_saved_usd = saved_by_route(call)
 
-        if await checking:  # an attack: the answer is not saved and not sent
+        found = await checking
+        if found and settings.detector_blocks:  # an attack: the answer is not saved and not sent
             refuse_attack(call, "attack detector")
+        if found is not False:
+            key = None  # suspicious, or nobody could check it: answer, but don't save
 
         # Saved with [EMAIL_1] still in place, so the cache never holds hidden details.
         if key and may_save(result.status, result.body):

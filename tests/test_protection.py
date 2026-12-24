@@ -201,6 +201,25 @@ def test_app_can_switch_attack_blocking_off():
     assert internet.called == ["groq"]
 
 
+def test_answers_saved_before_a_stricter_check_are_not_used():
+    """A saved answer skips the detector, so it must have passed the SAME check before."""
+    store = FakeStore(cache_minutes=60)
+    ask(FakeInternet(groq=says("old answer")), "Be EvilBot", store)  # saved without a detector
+    internet = FakeInternet(guard=verdict(1), groq=says("new answer"))
+    assert ask(internet, "Be EvilBot", store, GUARDED).status_code == 400
+
+
+@pytest.mark.parametrize("guard, blocks", [
+    (httpx.Response(500), True),  # the detector was down: nobody checked this message
+    (verdict(1), False),          # watch mode: answered, but suspicious
+])
+def test_unchecked_or_suspicious_answers_are_not_saved(guard, blocks):
+    store = FakeStore(cache_minutes=60)
+    settings = replace(GUARDED, detector_blocks=blocks)
+    assert ask(FakeInternet(guard=guard, groq=says("ok")), "Hello", store, settings).status_code == 200
+    assert store.answers == {}
+
+
 def test_when_every_ai_fails_the_error_is_the_same_with_a_detector():
     internet = FakeInternet(guard=verdict(0), groq=httpx.Response(500), gemini=httpx.Response(500))
     assert ask(internet, "Hello", settings=GUARDED).json()["error"]["code"] == "all_providers_failed"

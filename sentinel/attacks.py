@@ -9,6 +9,7 @@ Apps must still give the AI only the access that THIS customer is allowed to hav
 """
 
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -86,6 +87,13 @@ def broken_rule(text: str) -> str | None:
     text = "".join(c for c in text if unicodedata.category(c) != "Cf")
     text = re.sub(r"[ \t]+", " ", text)
     return next((reason for reason, sign in SIGNS if sign.search(text)), None)
+
+
+def check_version(detector: Target | None, blocks: bool) -> str:
+    """Changes whenever the attack check changes: another detector, mode, policy or rule."""
+    rules = [(reason, sign.pattern) for reason, sign in SIGNS]
+    text = f"{detector.name if detector else None} {blocks} {POLICY} {rules}"
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 @dataclass

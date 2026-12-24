@@ -10,15 +10,17 @@ import hashlib
 import json
 
 
-def cache_key(app_id: int, payload: dict, models: list[str]) -> str:
+def cache_key(app_id: int, payload: dict, models: list[str], check: str = "") -> str:
     """A fingerprint of the request. Two requests share an answer only if this is equal.
 
     app_id   keeps apps apart: sales never sees an answer that was made for support.
     models   makes old answers unused as soon as the routing table changes.
+    check    does the same when the attack check changes. A saved answer skips the detector,
+             so it may only be used if its question passed the check that is in force now.
     """
     question = {name: value for name, value in payload.items() if name != "stream"}
     # sort_keys: {"a": 1, "b": 2} and {"b": 2, "a": 1} mean the same, so they must match.
-    text = json.dumps([app_id, models, question], sort_keys=True)
+    text = json.dumps([app_id, models, check, question], sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()
 
 
