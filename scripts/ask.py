@@ -16,6 +16,7 @@ import openai
 parser = argparse.ArgumentParser(description="Ask Sentinel one question.")
 parser.add_argument("question")
 parser.add_argument("--model", default="fast", help="fast or smart")
+parser.add_argument("--fresh", action="store_true", help="don't use a saved answer")
 args = parser.parse_args()
 
 app_key = os.environ.get("SENTINEL_API_KEY")
@@ -34,6 +35,7 @@ try:
     raw = client.chat.completions.with_raw_response.create(
         model=args.model,
         messages=[{"role": "user", "content": args.question}],
+        extra_headers={"x-sentinel-cache": "skip"} if args.fresh else {},
     )
 except openai.APIConnectionError:
     sys.exit("Can't reach Sentinel. Is it running?  python -m uvicorn sentinel.main:create_app --factory")
@@ -42,10 +44,12 @@ except openai.APIStatusError as problem:
 
 answer = raw.parse()
 print(f"\n{answer.choices[0].message.content}\n")
-print(f"[answered by]  {raw.headers['x-sentinel-answered-by']}")
+from_cache = raw.headers["x-sentinel-cache"] == "hit"
+print(f"[answered by]  {raw.headers['x-sentinel-answered-by']}{' (saved answer)' if from_cache else ''}")
+print(f"[cache]        {raw.headers['x-sentinel-cache']}")
 print(f"[attempts]     {raw.headers['x-sentinel-attempts']}")
 print(f"[time]         {raw.headers['x-sentinel-latency-ms']} ms")
-if answer.usage:
+if answer.usage and not from_cache:
     print(f"[tokens]       {answer.usage.prompt_tokens} in, {answer.usage.completion_tokens} out")
 if "x-sentinel-cost-usd" in raw.headers:
     print(f"[cost]         ${raw.headers['x-sentinel-cost-usd']} (paid-plan price)")

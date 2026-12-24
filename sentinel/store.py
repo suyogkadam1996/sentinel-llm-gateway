@@ -1,4 +1,4 @@
-"""Everything that talks to the database: apps, their keys, and the call log.
+"""Everything that talks to the database: apps, their keys, the call log and saved answers.
 
 The rest of Sentinel never writes SQL. That keeps the database code in one place, and lets
 tests of the web service use a simple stand-in instead.
@@ -11,6 +11,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from psycopg.rows import class_row, dict_row
+from psycopg.types.json import Json
 from psycopg_pool import AsyncConnectionPool
 
 SCHEMA_DIR = Path(__file__).resolve().parent.parent / "db"
@@ -27,6 +28,16 @@ class App:
     name: str
     daily_budget_usd: Decimal
     spent_today_usd: Decimal
+    cache_minutes: int = 0  # how long its answers may be saved; 0 = never
+
+
+@dataclass(frozen=True)
+class SavedAnswer:
+    """An answer from the cache, and what it cost when it was new."""
+
+    answer: dict
+    answered_by: str
+    cost_usd: Decimal | None
 
 
 @dataclass
@@ -44,6 +55,7 @@ class Call:
     output_tokens: int | None = None
     cost_usd: Decimal | None = None
     latency_ms: int = 0
+    saved_usd: Decimal | None = None
 
 
 def hash_key(key: str) -> str:
@@ -83,7 +95,7 @@ class Store:
             # %s is a placeholder: the value is sent separately from the SQL, so nobody
             # can sneak database commands into a key ("SQL injection").
             await cursor.execute(
-                f"""SELECT id, name, daily_budget_usd,
+                f"""SELECT id, name, daily_budget_usd, cache_minutes,
                            (SELECT coalesce(sum(cost_usd), 0) FROM calls
                              WHERE app_id = apps.id AND created_at >= {TODAY}) AS spent_today_usd
                       FROM apps WHERE key_hash = %s AND active""",
@@ -96,11 +108,38 @@ class Store:
         async with self.pool.connection() as conn:
             await conn.execute(
                 """INSERT INTO calls (request_id, app_id, alias, status, outcome, answered_by,
-                                      attempts, input_tokens, output_tokens, cost_usd, latency_ms)
+                                      attempts, input_tokens, output_tokens, cost_usd, latency_ms,
+                                      saved_usd)
                    VALUES (%(request_id)s, %(app_id)s, %(alias)s, %(status)s, %(outcome)s,
                            %(answered_by)s, %(attempts)s, %(input_tokens)s, %(output_tokens)s,
-                           %(cost_usd)s, %(latency_ms)s)""",
+                           %(cost_usd)s, %(latency_ms)s, %(saved_usd)s)""",
                 vars(call),
+            )
+
+    async def find_answer(self, key: str) -> SavedAnswer | None:
+        """A saved answer that is still fresh, or None."""
+        async with self.pool.connection() as conn:
+            cursor = conn.cursor(row_factory=class_row(SavedAnswer))
+            await cursor.execute(
+                """SELECT answer, answered_by, cost_usd FROM cached_answers
+                    WHERE cache_key = %s AND expires_at > now()""",
+                (key,),
+            )
+            return await cursor.fetchone()
+
+    async def save_answer(self, key: str, app: App, saved: SavedAnswer):
+        """Keep an answer for as long as this app allows, and clear out old ones."""
+        async with self.pool.connection() as conn:
+            await conn.execute("DELETE FROM cached_answers WHERE expires_at <= now()")
+            await conn.execute(
+                """INSERT INTO cached_answers
+                          (cache_key, app_id, answer, answered_by, cost_usd, expires_at)
+                   VALUES (%s, %s, %s, %s, %s, now() + make_interval(mins => %s))
+                   ON CONFLICT (cache_key) DO UPDATE
+                      SET answer = EXCLUDED.answer, answered_by = EXCLUDED.answered_by,
+                          cost_usd = EXCLUDED.cost_usd, expires_at = EXCLUDED.expires_at""",
+                (key, app.id, Json(saved.answer), saved.answered_by, saved.cost_usd,
+                 app.cache_minutes),
             )
 
     # ---------- Used by the scripts ----------
@@ -123,19 +162,32 @@ class Store:
     async def set_active(self, name: str, active: bool) -> bool:
         return await self._change("UPDATE apps SET active = %s WHERE name = %s", (active, name))
 
+    async def set_cache(self, name: str, minutes: int) -> bool:
+        """Change how long answers are kept. Answers saved under the old rule are deleted."""
+        async with self.pool.connection() as conn:  # both changes happen, or neither
+            await conn.execute(
+                "DELETE FROM cached_answers WHERE app_id = (SELECT id FROM apps WHERE name = %s)",
+                (name,),
+            )
+            result = await conn.execute(
+                "UPDATE apps SET cache_minutes = %s WHERE name = %s", (minutes, name)
+            )
+            return result.rowcount == 1
+
     async def _change(self, sql: str, values: tuple) -> bool:
         """Run a change. True if an app with that name existed."""
         async with self.pool.connection() as conn:
             return (await conn.execute(sql, values)).rowcount == 1
 
     async def usage(self, all_time: bool = False) -> list[dict]:
-        """One line per app: calls, problems, backups used, tokens and cost."""
+        """One line per app: calls, saved answers, backups, problems, tokens and cost."""
         period = "" if all_time else f"AND c.created_at >= {TODAY}"
         async with self.pool.connection() as conn:
             cursor = conn.cursor(row_factory=dict_row)
             await cursor.execute(
                 f"""SELECT a.name, a.active, a.daily_budget_usd,
                            count(c.request_id)                                        AS calls,
+                           count(*) FILTER (WHERE c.outcome = 'cache_hit')            AS cached,
                            count(*) FILTER (WHERE c.outcome = 'budget_exceeded')      AS blocked,
                            count(*) FILTER (WHERE c.status <> 200
                                               AND c.outcome <> 'budget_exceeded')     AS failed,
@@ -144,8 +196,9 @@ class Store:
                                                                                       AS unknown_cost,
                            coalesce(sum(c.input_tokens), 0)                           AS tokens_in,
                            coalesce(sum(c.output_tokens), 0)                          AS tokens_out,
-                           coalesce(sum(c.cost_usd), 0)                               AS cost_usd
+                           coalesce(sum(c.cost_usd), 0)                               AS cost_usd,
+                           coalesce(sum(c.saved_usd), 0)                              AS saved_usd
                       FROM apps a LEFT JOIN calls c ON c.app_id = a.id {period}
-                     GROUP BY a.id ORDER BY cost_usd DESC, a.name"""
+                     GROUP BY a.id ORDER BY sum(c.cost_usd) DESC NULLS LAST, a.name"""
             )
             return await cursor.fetchall()

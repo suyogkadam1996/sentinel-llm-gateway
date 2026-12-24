@@ -7,9 +7,10 @@ tool already speaks that format, so an app can use Sentinel by changing two sett
 THE ORDER OF CHECKS for each question:
   1. Which app is this?        no valid key   -> 401
   2. Is the request usable?    unknown model  -> 404
-  3. Any budget left today?    all spent      -> 429
-  4. Ask the AI (router.py)    nobody answers -> 503
-  5. Write it in the call log, then send the answer back
+  3. Is there a saved answer?  yes            -> send it, free of charge
+  4. Any budget left today?    all spent      -> 429
+  5. Ask the AI (router.py)    nobody answers -> 503
+  6. Save the answer if allowed, write the call log, and send the answer back
 """
 
 import logging
@@ -26,10 +27,11 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from .cache import cache_key, may_save, may_use_cache
 from .config import Settings, load_settings
 from .costs import cost_of, count_tokens
 from .router import AllProvidersFailed, Router
-from .store import App, Call, Store
+from .store import App, Call, SavedAnswer, Store
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 # httpx logs every call by itself; our own lines already say what matters.
@@ -96,7 +98,7 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             yield
         await store.close()
 
-    app = FastAPI(title="Sentinel", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Sentinel", version="0.3.0", lifespan=lifespan)
 
     @app.exception_handler(Refused)
     async def refused(request: Request, problem: Refused) -> JSONResponse:
@@ -142,8 +144,21 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
         call = Call(request_id, caller.id, alias=body.model, status=500, outcome="internal_error")
 
         try:
-            check_request(body, caller)
-            return await answer(body, request, call)
+            check_request(body)
+            # exclude_unset: work only with what the app really sent.
+            payload = body.model_dump(exclude_unset=True)
+
+            # The app must have switched saving on, and can still skip it for one question.
+            key = None
+            wants_fresh = request.headers.get("x-sentinel-cache", "").lower() == "skip"
+            if caller.cache_minutes > 0 and may_use_cache(payload) and not wants_fresh:
+                key = cache_key(caller.id, payload, [t.name for t in settings.routes[body.model]])
+                saved = await find_saved(key, call)
+                if saved:
+                    return saved
+
+            check_budget(caller)  # after the cache: a saved answer costs nothing
+            return await ask_ai(payload, request, call, caller, key)
         except Refused as problem:
             call.status, call.outcome = problem.status, problem.code
             raise
@@ -151,8 +166,8 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             # "finally" runs whether the call worked or not, so refused calls are logged too.
             await write_log(call, caller)
 
-    def check_request(body: ChatRequest, caller: App):
-        """Checks 2 and 3: refuse before any AI is called."""
+    def check_request(body: ChatRequest):
+        """Check 2: refuse unusable requests before doing any work."""
         if body.model not in settings.routes:
             known = ", ".join(settings.routes)
             raise Refused(404, "unknown_model", f"Unknown model. Use one of: {known}.")
@@ -160,6 +175,25 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             raise Refused(503, "no_api_key", "No API key is set for this model.")
         if body.stream:
             raise Refused(400, "stream_not_supported", "Streaming is not supported yet.")
+
+    async def find_saved(key: str, call: Call) -> JSONResponse | None:
+        """Check 3: look for the same question in the cache."""
+        started = time.perf_counter()
+        try:
+            saved = await store.find_answer(key)
+        except psycopg.Error as problem:
+            log.error("cache could not be read: %s", problem)
+            return None  # the cache is a bonus: without it, just ask the AI
+        if saved is None:
+            return None
+        call.status, call.outcome = 200, "cache_hit"
+        call.answered_by = saved.answered_by
+        call.cost_usd, call.saved_usd = 0, saved.cost_usd
+        call.latency_ms = round((time.perf_counter() - started) * 1000)
+        return reply(200, saved.answer, call, cache="hit")
+
+    def check_budget(caller: App):
+        """Check 4: stop an app that has used up its money for today."""
         if caller.spent_today_usd >= caller.daily_budget_usd:
             raise Refused(
                 429, "budget_exceeded",
@@ -168,14 +202,13 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
                 retry_after=seconds_until_tomorrow(),
             )
 
-    async def answer(body: ChatRequest, request: Request, call: Call) -> JSONResponse:
-        """Check 4: ask the AI, and note what happened."""
+    async def ask_ai(
+        payload: dict, request: Request, call: Call, caller: App, key: str | None
+    ) -> JSONResponse:
+        """Check 5: ask the AI, and note what happened. key is None when we must not save."""
         started = time.perf_counter()
         try:
-            # exclude_unset: pass on only what the app really sent.
-            result = await request.app.state.router.complete(
-                body.model, body.model_dump(exclude_unset=True)
-            )
+            result = await request.app.state.router.complete(payload["model"], payload)
         except AllProvidersFailed as failure:
             call.attempts = len(failure.attempts)
             tried = ", ".join(f"{a.target}: {a.outcome}" for a in failure.attempts)
@@ -197,20 +230,32 @@ def create_app(settings: Settings | None = None, store=None, transport=None) -> 
             datetime.now(timezone.utc).date(), call.input_tokens, call.output_tokens,
         )
 
-        # The answer goes back unchanged. Our own notes travel in headers (labels on the
-        # envelope), so apps that don't know Sentinel are not confused by extra fields.
+        if key and may_save(result.status, result.body):
+            try:
+                await store.save_answer(
+                    key, caller, SavedAnswer(result.body, call.answered_by, call.cost_usd)
+                )
+            except psycopg.Error as problem:
+                log.error("%s could not be saved in the cache: %s", call.request_id, problem)
+
+        return reply(result.status, result.body, call, cache="miss" if key else "off")
+
+    def reply(status: int, body: dict, call: Call, cache: str) -> JSONResponse:
+        """The answer goes back unchanged. Our own notes travel in headers (labels on the
+        envelope), so apps that don't know Sentinel are not confused by extra fields."""
         headers = {
             "x-sentinel-request-id": call.request_id,
             "x-sentinel-answered-by": call.answered_by,
             "x-sentinel-attempts": str(call.attempts),
             "x-sentinel-latency-ms": str(call.latency_ms),
+            "x-sentinel-cache": cache,
         }
         if call.cost_usd is not None:
             headers["x-sentinel-cost-usd"] = f"{call.cost_usd:.8f}"
-        return JSONResponse(result.body, status_code=result.status, headers=headers)
+        return JSONResponse(body, status_code=status, headers=headers)
 
     async def write_log(call: Call, caller: App):
-        """Step 5. If saving fails, the app still gets its answer; we only report it."""
+        """Step 6. If saving fails, the app still gets its answer; we only report it."""
         log.info("%s app=%s %s -> %s (%s) %d ms", call.request_id, caller.name, call.outcome,
                  call.answered_by, call.status, call.latency_ms)
         try:

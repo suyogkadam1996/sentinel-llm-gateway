@@ -13,7 +13,7 @@ and PostgreSQL. Add at least one of these as a Codespaces secret:
 ## Commands
 
 ```bash
-python scripts/setup_database.py                          # create the tables (once)
+python scripts/setup_database.py                          # create or update the tables
 python scripts/apps.py create my-app --budget 0.50        # new app; shows its key once
 export SENTINEL_API_KEY=...                               # the key from the line above
 python -m uvicorn sentinel.main:create_app --factory      # start Sentinel on port 8000
@@ -22,7 +22,8 @@ python scripts/usage.py                                   # calls and cost per a
 python -m pytest                                          # tests (need PostgreSQL, no AI keys)
 ```
 
-Other app commands: `apps.py budget my-app 1.00`, `apps.py disable my-app`, `apps.py enable my-app`.
+Other app commands: `apps.py cache my-app 60` (save answers for 60 minutes, 0 = off),
+`apps.py budget my-app 1.00`, `apps.py disable my-app`, `apps.py enable my-app`.
 
 Simulate a provider problem by starting Sentinel with a wrong key:
 
@@ -40,6 +41,9 @@ GROQ_API_KEY=wrong python -m uvicorn sentinel.main:create_app --factory
 
 Every answer carries `x-sentinel-answered-by`, `x-sentinel-attempts`, `x-sentinel-latency-ms`
 and `x-sentinel-request-id` headers, plus `x-sentinel-cost-usd` when the cost is known.
+
+`x-sentinel-cache` is `hit` (saved answer), `miss` (new answer) or `off` (not allowed for this
+request). Send `x-sentinel-cache: skip` to get a new answer.
 
 All addresses except `/health` need an app key: `Authorization: Bearer sk-sentinel-...`
 

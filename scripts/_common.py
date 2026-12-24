@@ -28,7 +28,7 @@ def run(job):
         sys.exit("DATABASE_URL is not set. In a codespace, rebuild the container.")
     try:
         return asyncio.run(main())
-    except psycopg.errors.UndefinedTable:
-        sys.exit("The tables don't exist yet. Run:  python scripts/setup_database.py")
+    except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn):
+        sys.exit("The database tables are missing or out of date. Run:  python scripts/setup_database.py")
     except psycopg.OperationalError:
         sys.exit("Can't reach the database. Is it running?")

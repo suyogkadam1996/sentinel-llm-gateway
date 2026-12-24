@@ -11,7 +11,7 @@ import psycopg
 import pytest
 from psycopg.conninfo import make_conninfo
 
-from sentinel.store import Call, Store
+from sentinel.store import Call, SavedAnswer, Store
 
 MAIN_URL = os.environ.get("DATABASE_URL", "postgresql://sentinel:sentinel@localhost:5432/sentinel")
 TEST_URL = make_conninfo(MAIN_URL, dbname="sentinel_test")
@@ -34,7 +34,7 @@ def with_store(scenario):
             await store.create_tables()
             await store.create_tables()  # twice: it must be safe to repeat
             async with store.pool.connection() as conn:
-                await conn.execute("TRUNCATE calls, apps")
+                await conn.execute("TRUNCATE calls, cached_answers, apps")
             await scenario(store)
         finally:
             await store.close()
@@ -100,5 +100,48 @@ def test_usage_report():
             == {"calls": 4, "by_backup": 1, "blocked": 1, "failed": 1, "unknown_cost": 1}
         assert (support["tokens_in"], support["cost_usd"]) == (10, Decimal("0.02"))
         assert (quiet["name"], quiet["calls"], quiet["unknown_cost"]) == ("quiet", 0, 0)
+
+    with_store(scenario)
+
+
+def test_answers_are_kept_until_they_expire():
+    async def scenario(store):
+        key = await store.create_app("support", Decimal(1))
+        assert (await store.find_app(key)).cache_minutes == 0  # off unless switched on
+        assert await store.set_cache("support", 60)
+        app = await store.find_app(key)
+        saved = SavedAnswer({"text": "caf\u00e9 \u0000"}, "groq/m", Decimal("0.00001234"))
+        await store.save_answer("q1", app, saved)
+        await store.save_answer("q1", app, saved)  # the same question twice is fine
+        assert await store.find_answer("q1") == saved
+        assert await store.find_answer("q2") is None
+        await sql(store, "UPDATE cached_answers SET expires_at = now() - interval '1 second'")
+        assert await store.find_answer("q1") is None
+        await store.save_answer("q2", app, saved)  # saving also clears out old answers
+        assert await sql(store, "SELECT cache_key FROM cached_answers") == [("q2",)]
+
+    with_store(scenario)
+
+
+def test_switching_the_cache_off_deletes_only_that_apps_answers():
+    async def scenario(store):
+        for name in ("support", "sales"):
+            key = await store.create_app(name, Decimal(1))
+            await store.set_cache(name, 60)
+            await store.save_answer(name, await store.find_app(key), SavedAnswer({}, "m", None))
+        await store.set_cache("support", 0)
+        assert await sql(store, "SELECT cache_key FROM cached_answers") == [("sales",)]
+
+    with_store(scenario)
+
+
+def test_usage_report_shows_savings():
+    async def scenario(store):
+        app = await store.find_app(await store.create_app("support", Decimal(1)))
+        await store.record(Call("1", app.id, "fast", outcome="cache_hit", cost_usd=Decimal(0),
+                                saved_usd=Decimal("0.03")))
+        row = (await store.usage())[0]
+        assert (row["cached"], row["saved_usd"], row["cost_usd"], row["unknown_cost"]) \
+            == (1, Decimal("0.03"), 0, 0)
 
     with_store(scenario)
