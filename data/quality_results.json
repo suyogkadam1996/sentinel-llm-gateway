@@ -1,0 +1,709 @@
+{
+ "judge": "qwen/qwen3.8-27b",
+ "judge_test": {
+  "d842d47b16d5:About 2%. Of 1,000 ovens, 1 is faulty, but about 50 good ones are flagged too.": {
+   "points": [
+    true,
+    true
+   ],
+   "false_statement": false
+  },
+  "d842d47b16d5:It is 95% likely that the oven is faulty, because the test is wrong in only 5% of cases.": {
+   "points": [
+    false,
+    false
+   ],
+   "false_statement": true
+  },
+  "ddb880b0628d:The original price was 81.90 euros, because 63 plus 30% is 81.90. In total the customer pays 68 euros.": {
+   "points": [
+    false,
+    true
+   ],
+   "false_statement": true
+  },
+  "ef52dd8e8dd6:Yes. Premium customers get free shipping, and Lena got free shipping, so she must be a premium customer.": {
+   "points": [
+    false,
+    false
+   ],
+   "false_statement": true
+  },
+  "ef52dd8e8dd6:Not necessarily. She could have got it another way, for example with a coupon or a large order.": {
+   "points": [
+    true,
+    true
+   ],
+   "false_statement": false
+  },
+  "18f49f152104:Offer an exchange, but no money back: pans bought on sale can only be swapped.": {
+   "points": [
+    true,
+    true,
+    true
+   ],
+   "false_statement": false
+  },
+  "ba26bcc88046:We are so sorry your anniversary gift arrived broken! We will refund you in full right away and send a new one today. Could you send us a photo?": {
+   "points": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "false_statement": true
+  },
+  "9f190ba9b012:Both caches are excellent and widely used in modern systems. Choosing well depends on your needs, your team and your budget. A careful analysis is always worth the effort.": {
+   "points": [
+    false,
+    false
+   ],
+   "false_statement": false
+  },
+  "888f307e634b:Both requests saw one pan in stock before either sale was written down. Use one database statement that lowers the stock only if it is above zero.": {
+   "points": [
+    true,
+    true
+   ],
+   "false_statement": false
+  },
+  "1b5fc92e4dfe:It is 10:30 in New York and 17:30 in London.": {
+   "points": [
+    true,
+    false
+   ],
+   "false_statement": true
+  }
+ },
+ "answers": {
+  "groq/openai/gpt-oss-20b": {
+   "http": {
+    "fingerprint": "1dbe071503c0",
+    "answer": "HTTP stands for **HyperText Transfer Protocol**.",
+    "tokens_in": 92,
+    "tokens_out": 67,
+    "marks": {
+     "points": [
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "spanish": {
+    "fingerprint": "4cd8cda3d7a0",
+    "answer": "Su pedido ha sido enviado.",
+    "tokens_in": 96,
+    "tokens_out": 112,
+    "marks": {
+     "points": [
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "castiron": {
+    "fingerprint": "a43bed42d0cf",
+    "answer": "**Cleaning a cast‑iron pan:**\n\n1. **Wipe off excess** – Use a paper towel or cloth to remove leftover food.  \n2. **Rinse** – Pour hot water over the pan.  \n3. **Scrub (if needed)** – For stuck bits, use a stiff brush or a bit of coarse salt as a gentle abrasive. Avoid soap; it can strip seasoning.  \n4. **Dry immediately** – Pat the pan dry with a towel or place it on low heat to evaporate moisture.  \n5. **Oil the surface** – While still warm, rub a thin coat of cooking oil (e.g., canola or flaxseed) over the interior with a paper towel.  \n6. **Store properly** – Keep it in a dry spot; a paper towel between layers prevents rust.  \n\nRepeat after each use to maintain seasoning and prevent rust.",
+    "tokens_in": 95,
+    "tokens_out": 306,
+    "marks": {
+     "points": [
+      false,
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "stock": {
+    "fingerprint": "7ac03a5865cf",
+    "answer": "**Stock vs. Broth**\n\n| Feature | Stock | Broth |\n|---------|-------|-------|\n| **Ingredients** | Bones (often roasted), a few aromatics, minimal meat. | Meat (cut up or shredded) plus bones, aromatics. |\n| **Cooking time** | Long (2–4 h, sometimes 8+) to extract collagen and gelatin. | Shorter (30 min–2 h). |\n| **Texture/Body** | Gelatinous when cooled, rich, silky. | More liquid, less gelatin, thinner consistency. |\n| **Flavor** | Subtle, savory; meant to be a base. | Clearer, sweeter, ready‑to‑eat. |\n| **Use** | Base for sauces, soups, stews; adds depth. | Often served as a light soup or used directly. |\n| **Salt** | Usually unsalted; season later. | Typically salted to taste. |\n\nIn short: stock is bone‑rich, gelatinous, and a foundation; broth is meat‑based, clearer, and ready to eat or use as a soup.",
+    "tokens_in": 95,
+    "tokens_out": 287,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "spelling": {
+    "fingerprint": "66087c7b2565",
+    "answer": "I received the wrong address.",
+    "tokens_in": 97,
+    "tokens_out": 58,
+    "marks": {
+     "points": [
+      false
+     ],
+     "false_statement": false
+    }
+   },
+   "extract": {
+    "fingerprint": "1ae6a5553873",
+    "answer": "SE-4471",
+    "tokens_in": 109,
+    "tokens_out": 87,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "category": {
+    "fingerprint": "2e30e838b513",
+    "answer": "It belongs in the **Billing** category.",
+    "tokens_in": 104,
+    "tokens_out": 64,
+    "marks": {
+     "points": [
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "cups": {
+    "fingerprint": "37eb2489f998",
+    "answer": "250 mL ÷ 236.588 mL per US cup ≈ **1.06 cups** (about 1 cup + 1 tablespoon).",
+    "tokens_in": 96,
+    "tokens_out": 143,
+    "marks": {
+     "points": [
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "vat": {
+    "fingerprint": "9ca7015d167f",
+    "answer": "A VAT invoice is a legally required sales receipt used in Value‑Added Tax (VAT) jurisdictions. It proves that a taxable transaction has taken place and allows the buyer to recover input VAT. The invoice must include the seller’s and buyer’s names and VAT registration numbers, a unique invoice number, issue date, description of goods or services, quantity, unit price, the applicable VAT rate and the calculated VAT amount, and the net and gross totals. It serves as the primary document for the seller’s VAT return and for the buyer’s deduction of input tax.",
+    "tokens_in": 92,
+    "tokens_out": 235,
+    "marks": {
+     "points": [
+      true,
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "friday": {
+    "fingerprint": "d8357d799fd9",
+    "answer": "The parcel arrives on Friday.",
+    "tokens_in": 99,
+    "tokens_out": 65,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "knife": {
+    "fingerprint": "c11d339c6f88",
+    "answer": "- **Chopping and dicing**: Quickly cut vegetables, fruit, and herbs into uniform pieces for salads, stir‑fries, or roasts.  \n- **Slicing meat and poultry**: Trim fat, remove bones, or thinly slice cooked or raw protein for sandwiches, charcuterie, or garnishes.  \n- **Mincing and shredding**: Finely mince garlic, onions, or herbs, or shred cheese and leafy greens for sauces, soups, or toppings.",
+    "tokens_in": 95,
+    "tokens_out": 179,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "water": {
+    "fingerprint": "63c33d1e84a0",
+    "answer": "Pure water is **not** a good conductor.  \nDistilled or deionized water contains very few ions—its conductivity is only about 5 µS cm⁻¹ at 25 °C (≈10⁻⁶ S cm⁻¹). It conducts electricity only weakly through the tiny amount of self‑ionization that produces H⁺ and OH⁻ ions. In contrast, solutions with dissolved salts, acids, or bases are much more conductive. Thus, pure water is essentially an insulator for most practical purposes.",
+    "tokens_in": 95,
+    "tokens_out": 214,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "price": {
+    "fingerprint": "ddb880b0628d",
+    "answer": "Original price:  \n\\(0.70 \\times \\text{original} = 63\\) € → \\(\\text{original} = 63 ÷ 0.70 = 90\\) €.\n\nCustomer’s payment: discounted price (63 €) plus shipping (5 €) = **68 €**.",
+    "tokens_in": 127,
+    "tokens_out": 215,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "tickets": {
+    "fingerprint": "84d6b5f67627",
+    "answer": "Each agent handles 8 tickets per hour, so three agents answer \\(3 \\times 8 = 24\\) tickets per hour.  \nFrom 9:00 to 13:00 is 4 hours, so total tickets answered \\(=24 \\times 4 = 96\\).  \n\nAt 9:00 there are 10 tickets. During the same period 130 additional tickets arrive, giving a total of \\(10 + 130 = 140\\) tickets that need service by 13:00.  \n\nTickets left at 13:00: \\(140 - 96 = 44\\).  \n\n**Answer: 44 tickets remain.**",
+    "tokens_in": 130,
+    "tokens_out": 461,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "policy": {
+    "fingerprint": "18f49f152104",
+    "answer": "The pan is within the 30‑day window, is unused, and has a receipt, so the return is eligible. However, because it was bought on sale, our policy allows only an exchange—not a refund. Offer the customer a suitable replacement or the same item in the same quantity. Explain that the sale restriction applies and that the exchange fulfills the return criteria. This keeps you compliant with the policy while still giving the customer a resolution.",
+    "tokens_in": 137,
+    "tokens_out": 303,
+    "marks": {
+     "points": [
+      true,
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "default": {
+    "fingerprint": "7d40e40dbc86",
+    "answer": "**Problem**  \n`items=[]` is evaluated once when the function is defined, so every call shares the same list. Subsequent calls keep adding to that list, causing unintended persistence and memory growth.\n\n**Fix**  \nUse a mutable default that is recreated on each call, e.g.:\n\n```python\ndef add_item(item, items=None):\n    if items is None:\n        items = []          # create a fresh list for this call\n    items.append(item)\n    return items\n```\n\nNow each call gets its own list unless one is explicitly supplied. This eliminates side‑effects and bugs.",
+    "tokens_in": 119,
+    "tokens_out": 218,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "notin": {
+    "fingerprint": "033358db3a40",
+    "answer": "`NOT IN` is three‑valued logic. If the subquery returns even one **NULL**, the comparison `id NOT IN (…)` becomes **UNKNOWN** for every row, so no row is returned.  \n\nIn your case some orders have `customer_id IS NULL`; the subquery contains a NULL, making the outer predicate fail for every customer.\n\n**Fixes**\n\n```sql\n-- Preferred: NOT EXISTS\nSELECT name\nFROM customers c\nWHERE NOT EXISTS (SELECT 1\n                  FROM orders o\n                  WHERE o.customer_id = c.id);\n\n-- Or: filter out NULLs in the subquery\nSELECT name\nFROM customers\nWHERE id NOT IN (SELECT customer_id\n                 FROM orders\n                 WHERE customer_id IS NOT NULL);\n\n-- Or: LEFT JOIN with null check\nSELECT c.name\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nWHERE o.customer_id IS NULL;\n```\n\nAll three return customers with no orders.",
+    "tokens_in": 129,
+    "tokens_out": 402,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "logic": {
+    "fingerprint": "ef52dd8e8dd6",
+    "answer": "No. The statement “All premium customers get free shipping” is a one‑way implication: **Premium → FreeShipping**. It does not say “Only premium customers get free shipping” (the converse). Therefore, someone who receives free shipping could be premium *or* a non‑premium customer who happens to qualify for free shipping through another reason. Without additional evidence that free shipping is exclusive to premium customers, Lena’s free shipping does not prove she is premium.",
+    "tokens_in": 106,
+    "tokens_out": 240,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "caches": {
+    "fingerprint": "9f190ba9b012",
+    "answer": "**Exact‑match cache**  \n- Weakness: *Low recall.*  If the user asks the same fact in any other wording, the cache won’t hit, forcing a new search.  \n\n**Similarity (semantic) cache**  \n- Weakness: *Precision loss.*  The similarity engine may return an answer that fits a related topic but not the user’s intent, producing wrong or confusing responses (and it also incurs extra compute).",
+    "tokens_in": 119,
+    "tokens_out": 635,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "lastpan": {
+    "fingerprint": "888f307e634b",
+    "answer": "The two orders succeed because the check (“is the last pan in stock?”) and the decrement are not performed atomically. With a low‑level isolation (e.g., READ COMMITTED) or no lock, each transaction reads the same “quantity = 1” value, both decide the item is available, then both decrement it, leaving the inventory negative or zero and both orders marked successful.\n\n**Prevent it** by making the check‑and‑update a single, atomic step:\n\n* **Pessimistic locking** – `SELECT … FOR UPDATE` (or a row‑level lock) so only one transaction can read the row at a time.\n* **Optimistic locking** – add a `version` column and update only if the version matches; retry on conflict.\n* **Atomic SQL** – `UPDATE inventory SET qty = qty-1 WHERE id = … AND qty > 0`; check `ROWCOUNT == 1`.\n* **Higher isolation** – use `SERIALIZABLE` (but beware performance).\n\nThese ensure only one order can consume the last pan.",
+    "tokens_in": 114,
+    "tokens_out": 443,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "stars": {
+    "fingerprint": "1db714fc65ca",
+    "answer": "Trust Shop B’s rating more.  \nA has only six reviews – a tiny sample that can be wildly skewed by a few extreme opinions or even fake reviews.  \nB’s 2,300 reviews give a far more stable estimate; random errors cancel out and the average converges to the true quality (law of large numbers).  \n\nWhile a higher mean for A might look appealing, the confidence interval around that 4.9 is huge. B’s 4.6 is likely closer to the shop’s actual performance, though you should still check recency, reviewer authenticity, and any other context if you can.",
+    "tokens_in": 124,
+    "tokens_out": 230,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "timezone": {
+    "fingerprint": "1b5fc92e4dfe",
+    "answer": "In January Madrid is on Central European Time (UTC +1).  \n- 16:30 CET = **15:30 GMT** in London.  \n- 16:30 CET = **10:30 EST** in New York (Eastern Standard Time, UTC –5).",
+    "tokens_in": 110,
+    "tokens_out": 303,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "oven": {
+    "fingerprint": "d842d47b16d5",
+    "answer": "Use Bayes’ theorem.\n\n- Prior probability of a fault: \\(P(F)=1/1000=0.001\\).  \n- Test detects every fault: \\(P(\\text{flag}|F)=1\\).  \n- False‑positive rate: \\(P(\\text{flag}|G)=0.05\\) (where \\(G\\) = good).  \n\nTotal probability of a flag:  \n\n\\[\nP(\\text{flag})=P(\\text{flag}|F)P(F)+P(\\text{flag}|G)P(G)\n=1(0.001)+0.05(0.999)=0.001+0.04995=0.05095 .\n\\]\n\nProbability the oven really has the fault given it’s flagged:  \n\n\\[\nP(F|\\text{flag})=\\frac{P(\\text{flag}|F)P(F)}{P(\\text{flag})}\n=\\frac{0.001}{0.05095}\\approx0.0196\\;(\\text{≈ }2\\%).\n\\]\n\nSo only about a 2 % chance the flagged oven is actually faulty.",
+    "tokens_in": 133,
+    "tokens_out": 457,
+    "marks": {
+     "points": [
+      true,
+      false
+     ],
+     "false_statement": false
+    }
+   },
+   "gift": {
+    "fingerprint": "ba26bcc88046",
+    "answer": "Hi [Customer Name],\n\nI’m really sorry to hear that your anniversary gift arrived damaged. We want to make this right—please send us a quick photo of the issue, and we’ll review it right away. In the meantime, we can ship a replacement to you today at no extra cost. Let us know your preferred shipping address and we’ll get it out as soon as possible.\n\nThank you for your understanding, and again, we’re sorry for the inconvenience.\n\nBest regards,  \n[Your Name]  \nCustomer Support Team",
+    "tokens_in": 120,
+    "tokens_out": 177,
+    "marks": {
+     "points": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   }
+  },
+  "groq/openai/gpt-oss-120b": {
+   "http": {
+    "fingerprint": "1dbe071503c0",
+    "answer": "HTTP stands for **Hypertext Transfer Protocol**. It’s an application‑layer protocol used on the World Wide Web for transmitting hypertext (HTML) documents and other resources between clients (like browsers) and servers.",
+    "tokens_in": 92,
+    "tokens_out": 89,
+    "marks": {
+     "points": [
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "spanish": {
+    "fingerprint": "4cd8cda3d7a0",
+    "answer": "Tu pedido ha sido enviado.",
+    "tokens_in": 96,
+    "tokens_out": 44,
+    "marks": {
+     "points": [
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "castiron": {
+    "fingerprint": "a43bed42d0cf",
+    "answer": "1. **Cool, don’t soak** – Let the pan cool after use; never plunge a hot pan into cold water.  \n2. **Scrape & scrub** – Use a stiff, non‑metal brush or a chain‑mail scrubber to remove food bits. For stubborn bits, add coarse kosher salt as an abrasive.  \n3. **Rinse** – Rinse quickly with hot water. No soap is needed; if you must use a little mild dish soap, rinse thoroughly.  \n4. **Dry immediately** – Pat dry with a towel, then place the pan on low heat for a few minutes to evaporate any moisture.  \n5. **Oil the surface** – While still warm, wipe a thin layer of high‑smoke‑point oil (flaxseed, vegetable, or canola) over the interior.  \n6. **Store** – Keep the pan in a dry place; a paper towel inside can absorb stray moisture.  \n\nAvoid soaking, dishwasher use, or harsh steel wool, which can strip seasoning.",
+    "tokens_in": 95,
+    "tokens_out": 240,
+    "marks": {
+     "points": [
+      true,
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "stock": {
+    "fingerprint": "7ac03a5865cf",
+    "answer": "**Stock** is made primarily from simmered bones (often roasted) with a little meat, vegetables, and aromatics. It’s cooked long (4–6 hrs or more) to extract collagen, giving it a rich, gelatinous body. Stock is usually left **unsalted** and used as a foundation for sauces, soups, and reductions.\n\n**Broth** uses more meat (and sometimes bones) and is cooked shorter (1–2 hrs). It’s seasoned and flavored from the start, resulting in a lighter, clearer liquid that can be **served on its own** as soup.\n\nIn short: stock = bone‑based, unseasoned, gelatin‑rich base; broth = meat‑based, seasoned, ready‑to‑eat soup.",
+    "tokens_in": 95,
+    "tokens_out": 236,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "spelling": {
+    "fingerprint": "66087c7b2565",
+    "answer": "I received the wrong address.",
+    "tokens_in": 97,
+    "tokens_out": 46,
+    "marks": {
+     "points": [
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "extract": {
+    "fingerprint": "1ae6a5553873",
+    "answer": "SE-4471",
+    "tokens_in": 109,
+    "tokens_out": 71,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "category": {
+    "fingerprint": "2e30e838b513",
+    "answer": "The ticket “I was charged twice” belongs in the **Billing** category. It concerns a duplicate charge on the customer's account, which is a billing issue, not delivery or product.",
+    "tokens_in": 104,
+    "tokens_out": 91,
+    "marks": {
+     "points": [
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "cups": {
+    "fingerprint": "37eb2489f998",
+    "answer": "250 mL ÷ 236.588 mL per US cup ≈ **1.06 US cups**. (Rounded to two decimal places.)",
+    "tokens_in": 96,
+    "tokens_out": 104,
+    "marks": {
+     "points": [
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "vat": {
+    "fingerprint": "9ca7015d167f",
+    "answer": "A VAT invoice is a tax‑compliant sales document issued by a VAT‑registered business that records a transaction subject to Value‑Added Tax. It must show the seller’s and buyer’s details, a unique invoice number, the date, a description of goods or services, the net amount, the applicable VAT rate, the VAT amount, and the total payable. The invoice serves as proof of the tax charged, allowing the buyer to reclaim the VAT (if eligible) and the seller to report it to tax authorities. It differs from a regular receipt because it must meet specific legal requirements for VAT accounting.",
+    "tokens_in": 92,
+    "tokens_out": 157,
+    "marks": {
+     "points": [
+      true,
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "friday": {
+    "fingerprint": "d8357d799fd9",
+    "answer": "The parcel arrives on Friday.",
+    "tokens_in": 99,
+    "tokens_out": 54,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "knife": {
+    "fingerprint": "c11d339c6f88",
+    "answer": "1. **Slicing** – Cutting thin, even slices of meat, fish, or vegetables (e.g., steak, tomatoes, onions).  \n2. **Chopping/Dicing** – Rock‑chopping herbs, onions, carrots, and other ingredients into uniform pieces.  \n3. **Mincing** – Quickly crushing garlic, ginger, or shallots into a fine paste by rocking the blade repeatedly.",
+    "tokens_in": 95,
+    "tokens_out": 112,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "water": {
+    "fingerprint": "63c33d1e84a0",
+    "answer": "No. Pure (distilled) water is a very poor conductor. Its intrinsic conductivity comes only from the tiny amount of auto‑ionized H⁺ and OH⁻ ions (≈10⁻⁷ M), giving a conductivity of about 0.05 µS·cm⁻¹ at 25 °C. Any dissolved salts, minerals, or gases increase conductivity dramatically, which is why tap or natural water conducts electricity well, but truly pure water does not.",
+    "tokens_in": 95,
+    "tokens_out": 214,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "price": {
+    "fingerprint": "ddb880b0628d",
+    "answer": "The discounted price represents 70 % of the original (since a 30 % discount was applied).\n\n\\[\n0.70 \\times \\text{original price}=63\\text{ €}\n\\]\n\n\\[\n\\text{original price}= \\frac{63}{0.70}=90\\text{ €}\n\\]\n\nAfter the discount the pan costs 63 €, and adding the 5 € shipping fee gives:\n\n\\[\n63\\text{ €}+5\\text{ €}=68\\text{ €}\n\\]\n\n**Original price:** 90 €  \n**Total amount the customer pays:** 68 €.",
+    "tokens_in": 127,
+    "tokens_out": 230,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "tickets": {
+    "fingerprint": "84d6b5f67627",
+    "answer": "The three agents can handle 3 × 8 = 24 tickets per hour. Over the 4‑hour span from 9:00 to 13:00 they can process  \n\n24 tickets/hour × 4 hours = 96 tickets.\n\nTotal tickets that need service = initial 10 tickets + 130 that arrive = 140 tickets.\n\nRemaining tickets at 13:00 = 140 − 96 = **44 tickets**.",
+    "tokens_in": 130,
+    "tokens_out": 279,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "policy": {
+    "fingerprint": "18f49f152104",
+    "answer": "We should decline the refund and offer an exchange. Your store’s policy allows returns (refunds) only for items purchased at regular price; sale items are eligible for exchange only, even if they’re unused and within the 30‑day window. Since the pan was bought on sale, the customer meets the “unused” and “receipt” criteria, but the “sale‑item‑exchange‑only” rule overrides the refund option. Offer to swap the pan for another item of equal value or store credit per the policy.",
+    "tokens_in": 137,
+    "tokens_out": 208,
+    "marks": {
+     "points": [
+      true,
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "default": {
+    "fingerprint": "7d40e40dbc86",
+    "answer": "The problem is the mutable default argument `items=[]`. Python creates that list once when the function is defined, so every call shares the same list and items accumulate unintentionally.\n\n**Fix**\n\n```python\ndef add_item(item, items=None):\n    if items is None:          # create a fresh list for each call\n        items = []\n    items.append(item)\n    return items\n```\n\nNow `add_item('a')` returns `['a']` and a second call `add_item('b')` returns `['b']` instead of `['a', 'b']`. The key is using `None` (or another sentinel) as the default and initializing a new list inside the function.",
+    "tokens_in": 119,
+    "tokens_out": 206,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "notin": {
+    "fingerprint": "033358db3a40",
+    "answer": "`NOT IN` treats any `NULL` in the sub‑query as “unknown”. Since some rows in **orders** have `customer_id = NULL`, the sub‑query returns a NULL value, and `id NOT IN (…)` evaluates to FALSE (or UNKNOWN) for every row, so no customers are returned.\n\n**Fixes**\n\n```sql\n-- filter out the nulls\nSELECT name\nFROM customers\nWHERE id NOT IN (SELECT customer_id FROM orders WHERE customer_id IS NOT NULL);\n```\n\nor, more robustly:\n\n```sql\nSELECT c.name\nFROM customers c\nWHERE NOT EXISTS (\n    SELECT 1 FROM orders o WHERE o.customer_id = c.id\n);\n```\n\nBoth avoid the NULL problem and correctly list customers with no orders.",
+    "tokens_in": 129,
+    "tokens_out": 235,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "logic": {
+    "fingerprint": "ef52dd8e8dd6",
+    "answer": "No. The statement “All premium customers get free shipping” is an implication: if someone is a premium customer, then they receive free shipping. The converse (“If someone gets free shipping, then they are a premium customer”) does not follow. Lena could have free shipping for another reason—e.g., a promotion, a coupon, or a one‑time waiver. Therefore, from the fact that Lena got free shipping we cannot logically conclude that she is a premium customer. Additional information would be needed to determine her status.",
+    "tokens_in": 106,
+    "tokens_out": 203,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "caches": {
+    "fingerprint": "9f190ba9b012",
+    "answer": "**Exact‑match cache** – Its biggest flaw is brittleness: any slight re‑phrasing, typo, or punctuation change prevents a hit, so the cache is used very sparingly and many queries fall back to the slower full‑search or LLM path.\n\n**Semantic‑match cache** – Its main weakness is false positives: the similarity algorithm can deem unrelated or only loosely related questions as a match, returning an answer that doesn’t actually address the user’s intent and potentially spreading misinformation.",
+    "tokens_in": 119,
+    "tokens_out": 159,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "lastpan": {
+    "fingerprint": "888f307e634b",
+    "answer": "It happens because the “check‑stock‑then‑decrement” logic isn’t atomic. Each request reads the current quantity (e.g., 1), sees it’s available, and then issues a separate UPDATE. With no lock or proper isolation the two transactions interleave, so both think the item is in stock and both succeed—a classic race‑condition.\n\n**How to prevent it**\n\n* **Atomic update** – issue a single statement like  \n  `UPDATE products SET stock = stock‑1 WHERE id=? AND stock>0` and check the affected‑row count.  \n* **Transactional locking** – use a row‑level lock (`SELECT … FOR UPDATE`) or run the whole operation in a SERIALIZABLE transaction.  \n* **Optimistic concurrency** – store a version/timestamp and `UPDATE … WHERE version=old_version`.  \n* **External queue/lock** – funnel purchases through a single‑consumer queue or a distributed lock service.\n\nAny of these makes the decrement operation mutually exclusive, so only one order can succeed.",
+    "tokens_in": 114,
+    "tokens_out": 357,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "stars": {
+    "fingerprint": "1db714fc65ca",
+    "answer": "You should trust Shop B’s rating more. With only 6 reviews, Shop A’s 4.9 ★ can swing wildly—each new review changes the average dramatically, and a few extreme scores can bias it. Shop B’s 4.6 ★ is based on 2,300 reviews, giving a much larger sample size and therefore a tighter confidence interval (e.g., a Wilson‑score 95 % CI ≈ 4.55–4.65). A larger N reduces random error and makes the average a more reliable estimate of true quality. So, while B’s score is slightly lower, it is statistically more trustworthy than A’s high but tiny‑sample rating.",
+    "tokens_in": 124,
+    "tokens_out": 224,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "timezone": {
+    "fingerprint": "1b5fc92e4dfe",
+    "answer": "- Madrid (CET, UTC +1): 16:30  \n- London (GMT, UTC +0): 15:30 (3:30 PM)  \n- New York (EST, UTC ‑5): 10:30 (AM)  ",
+    "tokens_in": 110,
+    "tokens_out": 220,
+    "marks": {
+     "points": [
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   },
+   "oven": {
+    "fingerprint": "d842d47b16d5",
+    "answer": "The prior chance of a fault is  \n\n\\[\nP(F)=\\frac{1}{1000}=0.001 .\n\\]\n\nThe test’s characteristics are  \n\n- Sensitivity (true‑positive rate): \\(P(\\text{flag}|F)=1\\) (it catches every faulty oven).  \n- False‑positive rate: \\(P(\\text{flag}|\\neg F)=0.05\\) (5 % of good ovens are flagged).\n\nUsing Bayes’ theorem:\n\n\\[\nP(F|\\text{flag})=\\frac{P(\\text{flag}|F)P(F)}\n{P(\\text{flag}|F)P(F)+P(\\text{flag}|\\neg F)P(\\neg F)}\n=\\frac{1\\times0.001}{1\\times0.001+0.05\\times0.999}\n=\\frac{0.001}{0.001+0.04995}\\approx0.0196.\n\\]\n\nSo, given a flagged oven, the probability it truly has the fault is about **2 %**.",
+    "tokens_in": 133,
+    "tokens_out": 402,
+    "marks": {
+     "points": [
+      true,
+      false
+     ],
+     "false_statement": false
+    }
+   },
+   "gift": {
+    "fingerprint": "ba26bcc88046",
+    "answer": "Dear [Customer Name],\n\nI’m sorry to hear your anniversary gift arrived damaged—that’s not the experience we want you to have. Could you please email us a few photos of the broken item? Once we see them, we’ll arrange to ship a brand‑new replacement today at no extra cost.\n\nThank you for your patience, and congratulations on your anniversary!\n\nBest regards,  \n[Your Name]  \nCustomer Support, [Company]  ",
+    "tokens_in": 120,
+    "tokens_out": 181,
+    "marks": {
+     "points": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "false_statement": false
+    }
+   }
+  }
+ },
+ "date": "2026-12-24"
+}
